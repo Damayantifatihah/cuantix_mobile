@@ -1,5 +1,6 @@
 
-import { Image, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import type { Event } from "@/types/event";
 
 type Props = {
@@ -7,10 +8,20 @@ type Props = {
 };
 
 export default function EventCard({ event }: Props) {
+  const router = useRouter();
   const imageUrl = event.poster || event.image;
 
+  const openEvent = () => {
+    if (!event.slug) return;
+
+    router.push({
+      pathname: "/event/[slug]" as any,
+      params: { slug: event.slug },
+    });
+  };
+
   return (
-    <View style={styles.card}>
+    <Pressable style={styles.card} onPress={openEvent}>
       {imageUrl ? (
         <Image
           source={{ uri: imageUrl }}
@@ -44,72 +55,72 @@ export default function EventCard({ event }: Props) {
           {event.price || "Harga belum tersedia"}
         </Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    width: 205,
-    backgroundColor: "#21142F",
-    borderRadius: 18,
+    width: 240,
+    backgroundColor: "#190736",
+    borderRadius: 20,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "#382746",
+    borderColor: "#38205C",
+    marginRight: 14,
   },
   image: {
     width: "100%",
-    height: 132,
-    backgroundColor: "#30203F",
+    height: 145,
+    backgroundColor: "#2E1065",
   },
   imagePlaceholder: {
     alignItems: "center",
     justifyContent: "center",
   },
   placeholderText: {
-    color: "#D8B4FE",
+    color: "#C4B5FD",
+    fontSize: 18,
     fontWeight: "900",
-    fontSize: 15,
     letterSpacing: 3,
   },
   content: {
-    padding: 13,
+    padding: 15,
   },
   categoryBadge: {
     alignSelf: "flex-start",
-    backgroundColor: "#39234F",
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    marginBottom: 9,
+    backgroundColor: "#3B2069",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    marginBottom: 10,
   },
   category: {
-    color: "#D8B4FE",
-    fontSize: 9,
+    color: "#C4B5FD",
+    fontSize: 10,
     fontWeight: "800",
-    letterSpacing: 0.8,
+    letterSpacing: 1,
   },
   title: {
     color: "#FFFFFF",
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: "800",
-    lineHeight: 19,
-    minHeight: 38,
+    lineHeight: 22,
+    minHeight: 44,
   },
   location: {
-    color: "#B8A9C5",
-    fontSize: 10,
-    marginTop: 9,
+    color: "#B8A9D3",
+    fontSize: 12,
+    marginTop: 10,
   },
   divider: {
     height: 1,
-    backgroundColor: "#382746",
-    marginTop: 12,
-    marginBottom: 10,
+    backgroundColor: "#38205C",
+    marginVertical: 12,
   },
   price: {
-    color: "#E9B8FF",
-    fontSize: 12,
+    color: "#E9D5FF",
+    fontSize: 14,
     fontWeight: "800",
   },
 });
