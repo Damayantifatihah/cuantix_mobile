@@ -18,15 +18,15 @@ interface OnboardingScreenProps {
 }
 
 const PALETTE = {
-  background: '#10091D',
-  backgroundSoft: '#1B1029',
-  purple: '#8B5CF6',
+  background: '#FFFFFF',
+  backgroundSoft: '#FFFFFF',
+  purple: '#7C3AED',
   lavender: '#C4B5FD',
   pink: '#E91E8C',
-  peach: '#FFB7A0',
-  champagne: '#F5D49A',
-  white: '#FFF9F5',
-  muted: '#C8BBD5',
+  peach: '#E91E8C',
+  champagne: '#7C3AED',
+  white: '#24152F',
+  muted: '#81758D',
 };
 
 const SLIDES = [
@@ -437,28 +437,30 @@ export function OnboardingScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: PALETTE.background,
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 25,
     overflow: 'hidden',
   },
-  backgroundGlow: {
-    position: 'absolute',
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    backgroundColor: 'rgba(139, 92, 246, 0.13)',
-    top: 100,
-    left: -130,
-  },
-  backgroundGlowBottom: {
-    position: 'absolute',
-    width: 250,
-    height: 250,
-    borderRadius: 125,
-    backgroundColor: 'rgba(233, 30, 140, 0.09)',
-    bottom: -100,
-    right: -110,
-  },
+backgroundGlow: {
+  position: 'absolute',
+  width: 280,
+  height: 280,
+  borderRadius: 140,
+  backgroundColor: '#EDE5FF',
+  opacity: 0.7,
+  top: 100,
+  left: -130,
+},
+backgroundGlowBottom: {
+  position: 'absolute',
+  width: 250,
+  height: 250,
+  borderRadius: 125,
+  backgroundColor: '#FCE7F3',
+  opacity: 0.8,
+  bottom: -100,
+  right: -110,
+},
   header: {
     height: 65,
     alignItems: 'center',
@@ -1018,20 +1020,20 @@ const styles = StyleSheet.create({
   veryCompactTextSection: {
     marginTop: -5,
   },
-  headline: {
-    color: PALETTE.white,
-    fontSize: 37,
-    fontWeight: '900',
-    letterSpacing: 1,
-    textAlign: 'center',
-  },
-  headlineHighlight: {
-    color: PALETTE.peach,
-    fontSize: 39,
-    fontWeight: '900',
-    letterSpacing: 1,
-    textAlign: 'center',
-  },
+headline: {
+  color: '#24152F',
+  fontSize: 37,
+  fontWeight: '900',
+  letterSpacing: 1,
+  textAlign: 'center',
+},
+headlineHighlight: {
+  color: '#C026D3',
+  fontSize: 39,
+  fontWeight: '900',
+  letterSpacing: 1,
+  textAlign: 'center',
+},
   compactHeadline: {
     fontSize: 31,
     lineHeight: 37,
@@ -1066,16 +1068,16 @@ const styles = StyleSheet.create({
     gap: 10,
     marginBottom: 28,
   },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: 'rgba(196, 181, 253, 0.28)',
-  },
-  activeDot: {
-    width: 27,
-    backgroundColor: PALETTE.pink,
-  },
+dot: {
+  width: 10,
+  height: 10,
+  borderRadius: 5,
+  backgroundColor: '#E9DFF2',
+},
+activeDot: {
+  width: 27,
+  backgroundColor: '#E91E8C',
+},
   navigation: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1086,11 +1088,11 @@ const styles = StyleSheet.create({
     minWidth: 70,
     paddingVertical: 14,
   },
-  skipText: {
-    color: PALETTE.muted,
-    fontSize: 16,
-    fontWeight: '600',
-  },
+skipText: {
+  color: '#81758D',
+  fontSize: 16,
+  fontWeight: '600',
+},
   nextButtonWrapper: {
     minWidth: 145,
     minHeight: 55,

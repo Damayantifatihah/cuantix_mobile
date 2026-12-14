@@ -4,6 +4,7 @@ import { Alert, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { apiRequest } from '@/services/api';
 import type { ProfileForm, UserProfile } from '@/types/profile';
+import { useAuth } from '@/contexts/AuthContext';
 
 function notify(title: string, message: string) {
   if (Platform.OS === 'web') {
@@ -16,6 +17,7 @@ function notify(title: string, message: string) {
 }
 
 export function useProfile() {
+  const { logout: clearAuth } = useAuth();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -173,34 +175,35 @@ export function useProfile() {
     }
   }
 
-  async function logout() {
-    if (loggingOut) return;
+ async function logout() {
+  if (loggingOut) return;
 
-    setLoggingOut(true);
+  setLoggingOut(true);
 
-    try {
-      const response = await apiRequest('/api/auth/logout', {
-        method: 'POST',
-      });
+  try {
+    const response = await apiRequest('/api/auth/logout', {
+      method: 'POST',
+    });
 
-      if (!response.ok) {
-        notify(
-          'Logout gagal',
-          'Server belum berhasil mengakhiri sesi.',
-        );
-        return;
-      }
-
-      router.replace('/splash' as any);
-    } catch {
+    if (!response.ok) {
       notify(
-        'Koneksi bermasalah',
-        'Tidak dapat menghubungi server.',
+        'Logout gagal',
+        'Server belum berhasil mengakhiri sesi.',
       );
-    } finally {
-      setLoggingOut(false);
+      return;
     }
+
+    clearAuth();
+    router.replace('/auth/login' as any);
+  } catch {
+    notify(
+      'Koneksi bermasalah',
+      'Tidak dapat menghubungi server.',
+    );
+  } finally {
+    setLoggingOut(false);
   }
+}
 
   function confirmLogout() {
     void logout();

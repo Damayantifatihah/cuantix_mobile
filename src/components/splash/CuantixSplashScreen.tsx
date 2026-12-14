@@ -1,148 +1,228 @@
-
+import * as SplashScreen from 'expo-splash-screen';
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef } from 'react';
 import {
   Animated,
   Easing,
   Image,
+  StatusBar,
   StyleSheet,
   Text,
   View,
-  StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import * as SplashScreen from 'expo-splash-screen';
+
+const COLORS = {
+  background: '#FDFBFD',
+  purple: '#7C3AED',
+  pink: '#E91E8C',
+  deep: '#2D1065',
+  muted: '#6B5B8C',
+  faint: '#9A92AD',
+  track: '#EFE7FA',
+};
+
+const TOTAL_DURATION = 2800;
+const FADE_OUT_DURATION = 330;
 
 interface CuantixSplashScreenProps {
   onComplete: () => void;
 }
 
-export function CuantixSplashScreen({
-  onComplete,
-}: CuantixSplashScreenProps) {
-  const opacity = useRef(new Animated.Value(0)).current;
-  const scale = useRef(new Animated.Value(0.88)).current;
-  const loading = useRef(new Animated.Value(0)).current;
-  const completed = useRef(false);
+export function CuantixSplashScreen({ onComplete }: CuantixSplashScreenProps) {
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+
+  const screenOpacity = useRef(new Animated.Value(1)).current;
+  const logoOpacity = useRef(new Animated.Value(0)).current;
+  const logoScale = useRef(new Animated.Value(0.85)).current;
+  const taglineOpacity = useRef(new Animated.Value(0)).current;
+  const taglineShift = useRef(new Animated.Value(14)).current;
+  const bottomOpacity = useRef(new Animated.Value(0)).current;
+  const progress = useRef(new Animated.Value(0)).current;
+  const pulse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
 
-    const entranceAnimation = Animated.parallel([
-      Animated.timing(opacity, {
+    const entrance = Animated.parallel([
+      Animated.timing(logoOpacity, {
         toValue: 1,
-        duration: 1100,
+        duration: 800,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
-      Animated.spring(scale, {
+      Animated.spring(logoScale, {
         toValue: 1,
-        damping: 16,
-        stiffness: 75,
+        damping: 14,
+        stiffness: 90,
+        useNativeDriver: true,
+      }),
+      Animated.sequence([
+        Animated.delay(350),
+        Animated.parallel([
+          Animated.timing(taglineOpacity, {
+            toValue: 1,
+            duration: 600,
+            useNativeDriver: true,
+          }),
+          Animated.timing(taglineShift, {
+            toValue: 0,
+            duration: 600,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+        ]),
+      ]),
+      Animated.sequence([
+        Animated.delay(600),
+        Animated.timing(bottomOpacity, {
+          toValue: 1,
+          duration: 500,
+          useNativeDriver: true,
+        }),
+      ]),
+    ]);
+
+    const fill = Animated.timing(progress, {
+      toValue: 1,
+      duration: TOTAL_DURATION - 400,
+      easing: Easing.inOut(Easing.cubic),
+      useNativeDriver: false,
+    });
+
+    const ring = Animated.loop(
+      Animated.timing(pulse, {
+        toValue: 1,
+        duration: 1800,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: true,
+      }),
+    );
+
+    const fadeOut = Animated.sequence([
+      Animated.delay(TOTAL_DURATION - FADE_OUT_DURATION),
+      Animated.timing(screenOpacity, {
+        toValue: 0,
+        duration: FADE_OUT_DURATION,
         useNativeDriver: true,
       }),
     ]);
 
-    const loadingAnimation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(loading, {
-          toValue: 1,
-          duration: 850,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: false,
-        }),
-        Animated.timing(loading, {
-          toValue: 0,
-          duration: 850,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: false,
-        }),
-      ]),
-    );
+    entrance.start();
+    fill.start();
+    ring.start();
+    fadeOut.start();
 
-    entranceAnimation.start();
-    loadingAnimation.start();
-
-    const timeout = setTimeout(() => {
-      if (!completed.current) {
-        completed.current = true;
-        onComplete();
-      }
-    }, 2800);
+    const timeout = setTimeout(() => onCompleteRef.current(), TOTAL_DURATION);
 
     return () => {
       clearTimeout(timeout);
-      entranceAnimation.stop();
-      loadingAnimation.stop();
+      entrance.stop();
+      fill.stop();
+      ring.stop();
+      fadeOut.stop();
     };
-  }, [onComplete, opacity, scale, loading]);
+  }, [
+    bottomOpacity,
+    logoOpacity,
+    logoScale,
+    progress,
+    pulse,
+    screenOpacity,
+    taglineOpacity,
+    taglineShift,
+  ]);
 
-  const loadingWidth = loading.interpolate({
+  const progressWidth = progress.interpolate({
     inputRange: [0, 1],
-    outputRange: ['25%', '100%'],
+    outputRange: ['0%', '100%'],
+  });
+
+  const ringScale = pulse.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.5],
+  });
+
+  const ringOpacity = pulse.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.35, 0],
   });
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
-      {/* Ambient background */}
-      <View style={styles.orbTop} />
-      <View style={styles.orbBottom} />
-      <View style={styles.orbCenter} />
-
-      {/* Decorative curves */}
-      <View style={styles.topDecoration}>
-        <View style={styles.topCurvePink} />
-        <View style={styles.topCurvePurple} />
-      </View>
-
-      <View style={styles.bottomDecoration}>
-        <View style={styles.bottomCurvePurple} />
-        <View style={styles.bottomCurvePink} />
-      </View>
-
-      {/* Main branding */}
-      <Animated.View
-        style={[
-          styles.centerContent,
-          {
-            opacity,
-            transform: [{ scale }],
-          },
-        ]}
-      >
-        <Image
-          source={require('@/assets/images/logo-cuantix.png')}
-          style={styles.logo}
-          resizeMode="contain"
+      <Animated.View style={[styles.fill, { opacity: screenOpacity }]}>
+        {/* Cahaya latar */}
+        <LinearGradient
+          colors={['rgba(233,30,140,0.20)', 'rgba(233,30,140,0)']}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={styles.glowTop}
+        />
+        <LinearGradient
+          colors={['rgba(124,58,237,0)', 'rgba(124,58,237,0.22)']}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={styles.glowBottom}
         />
 
-        <Text style={styles.tagline}>
-          MAKE EVERY MOMENT COUNT
-        </Text>
+        {/* Logo dan tagline */}
+        <View style={styles.center}>
+          <View style={styles.logoArea}>
+            <Animated.View
+              style={[
+                styles.ring,
+                { opacity: ringOpacity, transform: [{ scale: ringScale }] },
+              ]}
+            />
+            <Animated.View
+              style={{
+                opacity: logoOpacity,
+                transform: [{ scale: logoScale }],
+              }}
+            >
+              <Image
+                source={require('@/assets/images/logo-cuantix.png')}
+                style={styles.logo}
+                resizeMode="contain"
+              />
+            </Animated.View>
+          </View>
 
-        <View style={styles.brandAccent}>
-          <View style={styles.accentPink} />
-          <View style={styles.accentViolet} />
-          <View style={styles.accentIndigo} />
-        </View>
-      </Animated.View>
-
-      {/* Loading */}
-      <View style={styles.bottomContent}>
-        <View style={styles.loadingTrack}>
           <Animated.View
-            style={[
-              styles.loadingBar,
-              { width: loadingWidth },
-            ]}
-          />
+            style={{
+              opacity: taglineOpacity,
+              transform: [{ translateY: taglineShift }],
+              alignItems: 'center',
+            }}
+          >
+            <Text style={styles.tagline}>MAKE EVERY MOMENT COUNT</Text>
+            <LinearGradient
+              colors={[COLORS.purple, COLORS.pink]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.accent}
+            />
+          </Animated.View>
         </View>
 
-        <Text style={styles.bottomCaption}>
-          YOUR NEXT EXPERIENCE STARTS HERE
-        </Text>
-      </View>
+        {/* Progres */}
+        <Animated.View style={[styles.bottom, { opacity: bottomOpacity }]}>
+          <View style={styles.track}>
+            <Animated.View style={[styles.barWrap, { width: progressWidth }]}>
+              <LinearGradient
+                colors={[COLORS.purple, COLORS.pink]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.bar}
+              />
+            </Animated.View>
+          </View>
+          <Text style={styles.caption}>YOUR NEXT EXPERIENCE STARTS HERE</Text>
+        </Animated.View>
+      </Animated.View>
     </SafeAreaView>
   );
 }
@@ -150,156 +230,93 @@ export function CuantixSplashScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0B0710',
+    backgroundColor: COLORS.background,
+  },
+  fill: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
-
-  orbTop: {
+  glowTop: {
     position: 'absolute',
-    width: 340,
-    height: 340,
-    borderRadius: 170,
-    top: -220,
-    left: -150,
-    backgroundColor: '#941D5D',
-    opacity: 0.16,
+    top: -140,
+    left: -90,
+    width: 380,
+    height: 380,
+    borderRadius: 190,
   },
-
-  orbBottom: {
+  glowBottom: {
     position: 'absolute',
-    width: 390,
-    height: 390,
-    borderRadius: 195,
-    bottom: -250,
-    right: -190,
-    backgroundColor: '#3A176D',
-    opacity: 0.25,
+    bottom: -160,
+    right: -110,
+    width: 420,
+    height: 420,
+    borderRadius: 210,
   },
-
-  orbCenter: {
-    position: 'absolute',
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    backgroundColor: '#521D54',
-    opacity: 0.07,
-  },
-
-  topDecoration: {
-    position: 'absolute',
-    top: 115,
-    right: -65,
-    width: 230,
-    transform: [{ rotate: '-38deg' }],
-  },
-
-  topCurvePink: {
-    height: 2,
-    backgroundColor: '#D93687',
-    opacity: 0.45,
-    marginBottom: 12,
-  },
-
-  topCurvePurple: {
-    height: 1,
-    backgroundColor: '#703BA4',
-    opacity: 0.5,
-  },
-
-  bottomDecoration: {
-    position: 'absolute',
-    bottom: 145,
-    left: -70,
-    width: 240,
-    transform: [{ rotate: '-30deg' }],
-  },
-
-  bottomCurvePurple: {
-    height: 1,
-    backgroundColor: '#57318C',
-    opacity: 0.5,
-    marginBottom: 12,
-  },
-
-  bottomCurvePink: {
-    height: 2,
-    backgroundColor: '#B82F79',
-    opacity: 0.3,
-  },
-
-  centerContent: {
+  center: {
     width: '100%',
     alignItems: 'center',
     paddingHorizontal: 24,
   },
-
-  logo: {
-    width: 310,
-    height: 145,
-    maxWidth: '100%',
+  logoArea: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 300,
+    height: 150,
   },
-
+  ring: {
+    position: 'absolute',
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    borderWidth: 2,
+    borderColor: COLORS.purple,
+  },
+  logo: {
+    width: 260,
+    height: 120,
+  },
   tagline: {
-    color: '#C9B9D0',
-    fontSize: 10,
-    letterSpacing: 3.5,
-    fontWeight: '600',
-    marginTop: 12,
+    marginTop: 18,
+    color: COLORS.muted,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 3,
     textAlign: 'center',
   },
-
-  brandAccent: {
-    flexDirection: 'row',
-    width: 46,
-    height: 3,
-    borderRadius: 3,
-    overflow: 'hidden',
-    marginTop: 26,
+  accent: {
+    width: 52,
+    height: 4,
+    borderRadius: 2,
+    marginTop: 18,
   },
-
-  accentPink: {
-    flex: 1,
-    backgroundColor: '#E23E91',
-  },
-
-  accentViolet: {
-    flex: 1,
-    backgroundColor: '#9639B9',
-  },
-
-  accentIndigo: {
-    flex: 1,
-    backgroundColor: '#4B2B91',
-  },
-
-  bottomContent: {
+  bottom: {
     position: 'absolute',
-    bottom: 65,
+    bottom: 56,
     alignItems: 'center',
     width: '100%',
     paddingHorizontal: 30,
   },
-
-  loadingTrack: {
-    width: 105,
-    height: 3,
-    backgroundColor: '#27182E',
-    borderRadius: 3,
+  track: {
+    width: 140,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.track,
     overflow: 'hidden',
   },
-
-  loadingBar: {
-    height: 3,
-    backgroundColor: '#D63D8B',
-    borderRadius: 3,
+  barWrap: {
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
   },
-
-  bottomCaption: {
-    marginTop: 17,
-    color: '#786880',
-    fontSize: 8,
+  bar: {
+    flex: 1,
+  },
+  caption: {
+    marginTop: 16,
+    color: COLORS.faint,
+    fontSize: 10,
     letterSpacing: 2,
     textAlign: 'center',
   },

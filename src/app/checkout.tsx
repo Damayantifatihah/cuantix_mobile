@@ -103,9 +103,7 @@ export default function CheckoutScreen() {
   }, [params.event, params.ticketId]);
 
   const total = ticket ? Number(ticket.price) * quantity : 0;
-
-  const available =
-    ticket?.available ?? ticket?.quota ?? 4;
+  const available = ticket?.available ?? ticket?.quota ?? 4;
 
   function decreaseQuantity() {
     setQuantity((current) => Math.max(1, current - 1));
@@ -119,7 +117,7 @@ export default function CheckoutScreen() {
     if (!event || !ticket) return;
 
     router.push({
-      pathname: "/customer-data" as any,
+      pathname: "/seat-selection",
       params: {
         event: event.slug,
         eventId: String(event.id),
@@ -134,7 +132,7 @@ export default function CheckoutScreen() {
     return (
       <View style={styles.center}>
         <Stack.Screen options={{ title: "Checkout" }} />
-        <ActivityIndicator size="large" color="#A78BFA" />
+        <ActivityIndicator size="large" color="#7C3AED" />
         <Text style={styles.muted}>Memuat checkout...</Text>
       </View>
     );
@@ -146,11 +144,7 @@ export default function CheckoutScreen() {
         <Stack.Screen options={{ title: "Checkout" }} />
         <Text style={styles.errorTitle}>Checkout belum tersedia</Text>
         <Text style={styles.muted}>{error}</Text>
-
-        <Pressable
-          style={styles.backButton}
-          onPress={() => router.back()}
-        >
+        <Pressable style={styles.backButton} onPress={() => router.back()}>
           <Text style={styles.buttonText}>Kembali</Text>
         </Pressable>
       </View>
@@ -162,9 +156,9 @@ export default function CheckoutScreen() {
       <Stack.Screen
         options={{
           title: "Checkout",
-          headerTintColor: "#FFFFFF",
-          headerStyle: { backgroundColor: "#160D24" },
-          headerTitleStyle: { color: "#FFFFFF" },
+          headerTintColor: "#24192D",
+          headerStyle: { backgroundColor: "#FFFFFF" },
+          headerTitleStyle: { color: "#24192D" },
         }}
       />
 
@@ -181,9 +175,7 @@ export default function CheckoutScreen() {
 
             <Text style={styles.label}>JENIS TIKET</Text>
             <Text style={styles.ticketName}>{ticket.name}</Text>
-            <Text style={styles.price}>
-              {formatPrice(ticket.price)} / tiket
-            </Text>
+            <Text style={styles.price}>{formatPrice(ticket.price)} / tiket</Text>
           </View>
 
           <View style={styles.card}>
@@ -193,10 +185,7 @@ export default function CheckoutScreen() {
               <Pressable
                 onPress={decreaseQuantity}
                 disabled={quantity <= 1}
-                style={[
-                  styles.quantityButton,
-                  quantity <= 1 && styles.disabled,
-                ]}
+                style={[styles.quantityButton, quantity <= 1 && styles.disabled]}
               >
                 <Text style={styles.quantityButtonText}>−</Text>
               </Pressable>
@@ -208,8 +197,7 @@ export default function CheckoutScreen() {
                 disabled={quantity >= 4 || quantity >= available}
                 style={[
                   styles.quantityButton,
-                  (quantity >= 4 || quantity >= available) &&
-                    styles.disabled,
+                  (quantity >= 4 || quantity >= available) && styles.disabled,
                 ]}
               >
                 <Text style={styles.quantityButtonText}>+</Text>
@@ -228,24 +216,20 @@ export default function CheckoutScreen() {
               <Text style={styles.summaryLabel}>
                 {ticket.name} × {quantity}
               </Text>
-              <Text style={styles.summaryValue}>
-                {formatPrice(total)}
-              </Text>
+              <Text style={styles.summaryValue}>{formatPrice(total)}</Text>
             </View>
 
             <View style={styles.divider} />
 
             <View style={styles.summaryRow}>
               <Text style={styles.totalLabel}>Total</Text>
-              <Text style={styles.totalPrice}>
-                {formatPrice(total)}
-              </Text>
+              <Text style={styles.totalPrice}>{formatPrice(total)}</Text>
             </View>
           </View>
 
           <Text style={styles.notice}>
-            Total akhir dapat berubah jika backend menerapkan biaya
-            tambahan atau validasi ketersediaan tiket.
+            Pilihan kursi akan dilakukan pada langkah berikutnya jika kategori
+            tiket menggunakan kursi bernomor.
           </Text>
         </ScrollView>
 
@@ -255,10 +239,7 @@ export default function CheckoutScreen() {
             <Text style={styles.bottomPrice}>{formatPrice(total)}</Text>
           </View>
 
-          <Pressable
-            style={styles.continueButton}
-            onPress={continueCheckout}
-          >
+          <Pressable style={styles.continueButton} onPress={continueCheckout}>
             <Text style={styles.buttonText}>Lanjutkan</Text>
           </Pressable>
         </View>
@@ -268,75 +249,61 @@ export default function CheckoutScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: "#10091B",
-  },
+  screen: { flex: 1, backgroundColor: "#FFFFFF" },
   center: {
     flex: 1,
-    backgroundColor: "#10091B",
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
     padding: 24,
   },
-  content: {
-    padding: 20,
-    paddingBottom: 35,
-  },
+  content: { padding: 20, paddingBottom: 35 },
   eyebrow: {
-    color: "#C084FC",
+    color: "#9333EA",
     fontSize: 11,
     fontWeight: "800",
     letterSpacing: 2,
   },
   title: {
-    color: "#FFFFFF",
+    color: "#24192D",
     fontSize: 27,
     fontWeight: "900",
     marginTop: 8,
     marginBottom: 22,
   },
   card: {
-    backgroundColor: "#21142F",
+    backgroundColor: "#FFFFFF",
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: "#39254F",
+    borderColor: "#EDE5F5",
     padding: 20,
     marginBottom: 16,
   },
   label: {
-    color: "#A78BFA",
+    color: "#9333EA",
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 1.5,
   },
   eventTitle: {
-    color: "#FFFFFF",
+    color: "#24192D",
     fontSize: 20,
     fontWeight: "800",
     marginTop: 8,
   },
   ticketName: {
-    color: "#FFFFFF",
+    color: "#24192D",
     fontSize: 17,
     fontWeight: "700",
     marginTop: 8,
   },
-  price: {
-    color: "#D8B4FE",
-    fontSize: 14,
-    marginTop: 6,
-  },
+  price: { color: "#7C3AED", fontSize: 14, marginTop: 6 },
   divider: {
     height: 1,
-    backgroundColor: "#39254F",
+    backgroundColor: "#EDE5F5",
     marginVertical: 17,
   },
-  sectionTitle: {
-    color: "#FFFFFF",
-    fontSize: 17,
-    fontWeight: "800",
-  },
+  sectionTitle: { color: "#24192D", fontSize: 17, fontWeight: "800" },
   quantityRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -347,27 +314,21 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 14,
-    backgroundColor: "#3B2069",
+    backgroundColor: "#F1E8FF",
     alignItems: "center",
     justifyContent: "center",
   },
-  quantityButtonText: {
-    color: "#FFFFFF",
-    fontSize: 27,
-    fontWeight: "700",
-  },
+  quantityButtonText: { color: "#7C3AED", fontSize: 27, fontWeight: "700" },
   quantity: {
-    color: "#FFFFFF",
+    color: "#24192D",
     fontSize: 24,
     fontWeight: "900",
     minWidth: 70,
     textAlign: "center",
   },
-  disabled: {
-    opacity: 0.35,
-  },
+  disabled: { opacity: 0.35 },
   helper: {
-    color: "#A99ABF",
+    color: "#81758D",
     textAlign: "center",
     fontSize: 12,
     marginTop: 15,
@@ -377,47 +338,24 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
-  summaryLabel: {
-    color: "#B9A8D2",
-    flex: 1,
-    marginRight: 10,
-  },
-  summaryValue: {
-    color: "#FFFFFF",
-    fontWeight: "700",
-  },
-  totalLabel: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "800",
-  },
-  totalPrice: {
-    color: "#D8B4FE",
-    fontSize: 21,
-    fontWeight: "900",
-  },
-  notice: {
-    color: "#9584AC",
-    fontSize: 12,
-    lineHeight: 19,
-    marginTop: 2,
-  },
+  summaryLabel: { color: "#81758D", flex: 1, marginRight: 10 },
+  summaryValue: { color: "#24192D", fontWeight: "700" },
+  totalLabel: { color: "#24192D", fontSize: 16, fontWeight: "800" },
+  totalPrice: { color: "#7C3AED", fontSize: 21, fontWeight: "900" },
+  notice: { color: "#81758D", fontSize: 12, lineHeight: 19, marginTop: 2 },
   bottomBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
     paddingVertical: 16,
-    backgroundColor: "#1B1028",
+    backgroundColor: "#FFFFFF",
     borderTopWidth: 1,
-    borderTopColor: "#39254F",
+    borderTopColor: "#EDE5F5",
   },
-  bottomLabel: {
-    color: "#A99ABF",
-    fontSize: 12,
-  },
+  bottomLabel: { color: "#81758D", fontSize: 12 },
   bottomPrice: {
-    color: "#FFFFFF",
+    color: "#24192D",
     fontSize: 20,
     fontWeight: "900",
     marginTop: 4,
@@ -428,20 +366,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 25,
     paddingVertical: 15,
   },
-  buttonText: {
-    color: "#FFFFFF",
-    fontWeight: "800",
-  },
-  muted: {
-    color: "#B9A8D2",
-    textAlign: "center",
-    marginTop: 12,
-  },
-  errorTitle: {
-    color: "#FFFFFF",
-    fontSize: 20,
-    fontWeight: "800",
-  },
+  buttonText: { color: "#FFFFFF", fontWeight: "800" },
+  muted: { color: "#81758D", textAlign: "center", marginTop: 12 },
+  errorTitle: { color: "#24192D", fontSize: 20, fontWeight: "800" },
   backButton: {
     marginTop: 20,
     backgroundColor: "#7C3AED",

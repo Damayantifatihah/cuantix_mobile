@@ -1,5 +1,11 @@
 
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import type { Event } from "@/types/event";
 import EventCard from "./EventCard";
 
@@ -35,7 +41,9 @@ export default function EventSection({
       ) : error ? (
         <Text style={styles.error}>{error}</Text>
       ) : events.length === 0 ? (
-        <Text style={styles.message}>Belum ada event tersedia.</Text>
+        <Text style={styles.message}>
+          Belum ada event tersedia.
+        </Text>
       ) : (
         <ScrollView
           horizontal
@@ -60,13 +68,13 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   title: {
-    color: "#FFFFFF",
+    color: "#24192D",
     fontSize: 19,
     fontWeight: "800",
     letterSpacing: -0.4,
   },
   subtitle: {
-    color: "#A99BB5",
+    color: "#81758D",
     fontSize: 12,
     marginTop: 5,
   },
@@ -83,12 +91,12 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   message: {
-    color: "#A99BB5",
+    color: "#81758D",
     fontSize: 12,
     paddingHorizontal: 20,
   },
   error: {
-    color: "#FB7185",
+    color: "#D94355",
     fontSize: 12,
     paddingHorizontal: 20,
   },

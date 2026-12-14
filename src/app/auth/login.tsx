@@ -16,10 +16,11 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-
+import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest } from '@/services/api';
 
 export default function LoginScreen() {
+  const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -51,6 +52,7 @@ export default function LoginScreen() {
         return;
       }
 
+      login();
       router.replace('/home' as any);
     } catch {
       setError('Tidak dapat terhubung ke server. Periksa koneksi.');
@@ -61,15 +63,12 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
 
-      <LinearGradient
-        colors={['#10091D', '#21102F', '#120D20']}
-        style={StyleSheet.absoluteFill}
-      />
-
-      <View style={styles.glowPink} />
-      <View style={styles.glowPurple} />
+      <View style={styles.backgroundDecoration}>
+        <View style={styles.glowPink} />
+        <View style={styles.glowPurple} />
+      </View>
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -89,7 +88,7 @@ export default function LoginScreen() {
             </View>
 
             <Text style={styles.title}>
-              Mulai Petualangan{'\n'}
+              Mulai Petualangan{' \n'}
               <Text style={styles.titleAccent}>Konsermu.</Text>
             </Text>
 
@@ -100,7 +99,7 @@ export default function LoginScreen() {
             <View style={styles.decorativeLine}>
               <View style={styles.linePink} />
               <View style={styles.linePurple} />
-              <View style={styles.lineWhite} />
+              <View style={styles.lineGray} />
             </View>
           </View>
 
@@ -112,11 +111,11 @@ export default function LoginScreen() {
 
             <Text style={styles.label}>EMAIL</Text>
             <View style={styles.inputWrap}>
-              <Text style={styles.inputIcon}>✉</Text>
+              <Ionicons name="mail-outline" size={19} color="#8B5CF6" />
               <TextInput
                 style={styles.input}
                 placeholder="Masukkan email kamu"
-                placeholderTextColor="#92899E"
+                placeholderTextColor="#A39AAF"
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -127,11 +126,11 @@ export default function LoginScreen() {
 
             <Text style={styles.label}>PASSWORD</Text>
             <View style={styles.inputWrap}>
-              <Text style={styles.inputIcon}>●</Text>
+              <Ionicons name="lock-closed-outline" size={19} color="#8B5CF6" />
               <TextInput
                 style={styles.input}
                 placeholder="Masukkan password"
-                placeholderTextColor="#92899E"
+                placeholderTextColor="#A39AAF"
                 secureTextEntry={!showPassword}
                 value={password}
                 onChangeText={setPassword}
@@ -140,7 +139,7 @@ export default function LoginScreen() {
                 <Ionicons
                   name={showPassword ? 'eye-off-outline' : 'eye-outline'}
                   size={21}
-                  color="#F0ABFC"
+                  color="#8B5CF6"
                 />
               </Pressable>
             </View>
@@ -178,7 +177,7 @@ export default function LoginScreen() {
           </View>
 
           <Text style={styles.footer}>
-            MADE FOR MUSIC LOVERS  ✦  CUANTIX
+            MADE FOR MUSIC LOVERS ✦ CUANTIX
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -190,8 +189,16 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   container: {
     flex: 1,
-    backgroundColor: '#10091D',
+    backgroundColor: '#FFFFFF',
   },
+ backgroundDecoration: {
+  position: 'absolute',
+  top: 0,
+  right: 0,
+  bottom: 0,
+  left: 0,
+  overflow: 'hidden',
+},
   content: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -204,28 +211,28 @@ const styles = StyleSheet.create({
     width: 230,
     height: 230,
     borderRadius: 150,
-    backgroundColor: '#9D174D',
-    opacity: 0.16,
-    top: 50,
-    right: -120,
+    backgroundColor: '#FBCFE8',
+    opacity: 0.55,
+    top: 30,
+    right: -130,
   },
   glowPurple: {
     position: 'absolute',
     width: 220,
     height: 220,
     borderRadius: 150,
-    backgroundColor: '#7C3AED',
-    opacity: 0.15,
-    bottom: 70,
-    left: -120,
+    backgroundColor: '#DDD6FE',
+    opacity: 0.55,
+    bottom: 60,
+    left: -130,
   },
   top: {
     marginBottom: 30,
   },
   logoText: {
-    color: '#F0ABFC',
-    fontSize: 16,
-    fontWeight: '800',
+    color: '#7C3AED',
+    fontSize: 17,
+    fontWeight: '900',
     letterSpacing: 3,
     marginBottom: 30,
   },
@@ -233,8 +240,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(236,72,153,0.12)',
-    borderColor: 'rgba(236,72,153,0.35)',
+    backgroundColor: '#FDF2F8',
+    borderColor: '#FBCFE8',
     borderWidth: 1,
     paddingHorizontal: 11,
     paddingVertical: 7,
@@ -245,27 +252,27 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 5,
-    backgroundColor: '#F472B6',
+    backgroundColor: '#EC4899',
     marginRight: 8,
   },
   eventTagText: {
-    color: '#F9A8D4',
+    color: '#BE185D',
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 1.1,
   },
   title: {
-    color: '#FFFFFF',
+    color: '#21152E',
     fontSize: 35,
     fontWeight: '900',
     lineHeight: 42,
     letterSpacing: -1,
   },
   titleAccent: {
-    color: '#F472B6',
+    color: '#C026D3',
   },
   subtitle: {
-    color: '#B8ADC7',
+    color: '#756B82',
     fontSize: 13,
     lineHeight: 21,
     marginTop: 12,
@@ -288,33 +295,37 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     backgroundColor: '#A855F7',
   },
-  lineWhite: {
+  lineGray: {
     width: 10,
     height: 4,
     borderRadius: 5,
-    backgroundColor: '#FFFFFF',
-    opacity: 0.7,
+    backgroundColor: '#D8D0E2',
   },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.075)',
-    borderColor: 'rgba(255,255,255,0.15)',
+    backgroundColor: '#FFFFFF',
+    borderColor: '#F0EAF5',
     borderWidth: 1,
     borderRadius: 23,
     padding: 23,
+    shadowColor: '#6B21A8',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.07,
+    shadowRadius: 20,
+    elevation: 4,
   },
   heading: {
-    color: '#FFFFFF',
+    color: '#24152F',
     fontSize: 23,
     fontWeight: '800',
   },
   description: {
-    color: '#B8ADC7',
+    color: '#82768F',
     fontSize: 12,
     marginTop: 6,
     marginBottom: 25,
   },
   label: {
-    color: '#E9D5FF',
+    color: '#51415F',
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 1.2,
@@ -327,22 +338,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.17)',
-    backgroundColor: 'rgba(10,5,20,0.38)',
+    borderColor: '#E9DFF2',
+    backgroundColor: '#FCFAFE',
     marginBottom: 20,
-  },
-  inputIcon: {
-    color: '#D8A4FF',
-    fontSize: 15,
-    marginRight: 11,
+    gap: 11,
   },
   input: {
     flex: 1,
-    color: '#FFFFFF',
+    color: '#24152F',
     fontSize: 13,
   },
   error: {
-    color: '#FDA4AF',
+    color: '#DC2626',
     fontSize: 12,
     marginBottom: 15,
   },
@@ -369,16 +376,16 @@ const styles = StyleSheet.create({
     marginTop: 23,
   },
   registerText: {
-    color: '#B8ADC7',
+    color: '#82768F',
     fontSize: 12,
   },
   registerLink: {
-    color: '#F472B6',
+    color: '#A21CAF',
     fontSize: 12,
     fontWeight: '800',
   },
   footer: {
-    color: '#756981',
+    color: '#A49AAE',
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 1.8,
