@@ -1,36 +1,34 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 
-import { useEffect, useMemo, useState } from "react";
+import CategoryList from '@/components/home/CategoryList';
+import CreatorsBanner from '@/components/home/CreatorsBanner';
+import EventSection from '@/components/home/EventSection';
+import HeroBanner from '@/components/home/HeroBanner';
+import HomeHeader from '@/components/home/HomeHeader';
+import UpcomingEventCard from '@/components/home/UpcomingEventCard';
 import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+  SectionHeading,
+  StateFeedbackCard,
+} from '@/components/ui/CuanTixPrimitives';
+import { CUANTIX_UI } from '@/constants/theme';
+import { fetchEvents } from '@/services/events';
+import type { Event } from '@/types/event';
 
-import { StatusBar } from "expo-status-bar";
-
-import HomeHeader from "@/components/home/HomeHeader";
-import HeroBanner from "@/components/home/HeroBanner";
-import CategoryList from "@/components/home/CategoryList";
-import EventSection from "@/components/home/EventSection";
-import UpcomingEventCard from "@/components/home/UpcomingEventCard";
-import CreatorsBanner from "@/components/home/CreatorsBanner";
-
-import { fetchEvents } from "@/services/events";
-import type { Event } from "@/types/event";
+const { colors } = CUANTIX_UI;
 
 export default function HomeScreen() {
   const [events, setEvents] = useState<Event[]>([]);
-  const [activeCategory, setActiveCategory] = useState("Semua");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [activeCategory, setActiveCategory] = useState('Semua');
+  const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
 
   useEffect(() => {
     fetchEvents()
       .then(setEvents)
-      .catch(() => setError("Gagal memuat event. Periksa koneksi backend."))
+      .catch(() => setError('Gagal memuat event. Periksa koneksi backend.'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -39,7 +37,7 @@ export default function HomeScreen() {
 
     return events.filter((event) => {
       const matchesCategory =
-        activeCategory === "Semua" ||
+        activeCategory === 'Semua' ||
         event.category?.toLowerCase() === activeCategory.toLowerCase();
 
       const matchesSearch =
@@ -58,17 +56,16 @@ export default function HomeScreen() {
 
   const bestEvents = useMemo(
     () => [...filteredEvents].sort((a, b) => b.soldCount - a.soldCount),
-    [filteredEvents]
+    [filteredEvents],
   );
 
   const newestEvents = useMemo(
     () =>
       [...filteredEvents].sort(
         (a, b) =>
-          new Date(b.createdAt).getTime() -
-          new Date(a.createdAt).getTime()
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
       ),
-    [filteredEvents]
+    [filteredEvents],
   );
 
   const upcomingEvents = useMemo(
@@ -79,11 +76,10 @@ export default function HomeScreen() {
           return !Number.isNaN(date.getTime()) && date.getTime() > Date.now();
         })
         .sort(
-          (a, b) =>
-            new Date(a.date).getTime() - new Date(b.date).getTime()
+          (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
         )
         .slice(0, 4),
-    [events]
+    [events],
   );
 
   return (
@@ -101,12 +97,11 @@ export default function HomeScreen() {
 
         <HeroBanner />
 
-        <View style={styles.categoryHeading}>
-          <Text style={styles.categoryTitle}>Jelajahi Kategori</Text>
-          <Text style={styles.categorySubtitle}>
-            Temukan event sesuai minatmu.
-          </Text>
-        </View>
+        <SectionHeading
+          title="Jelajahi Kategori"
+          subtitle="Temukan event sesuai minatmu."
+          style={styles.categoryHeading}
+        />
 
         <CategoryList
           activeCategory={activeCategory}
@@ -114,12 +109,20 @@ export default function HomeScreen() {
         />
 
         {loading ? (
-          <View style={styles.loading}>
-            <ActivityIndicator color="#7C3AED" size="large" />
-            <Text style={styles.loadingText}>Memuat event...</Text>
+          <View style={styles.stateWrap}>
+            <StateFeedbackCard
+              mode="loading"
+              message="Memuat daftar event..."
+            />
           </View>
         ) : error ? (
-          <Text style={styles.error}>{error}</Text>
+          <View style={styles.stateWrap}>
+            <StateFeedbackCard
+              mode="error"
+              title="Gagal Memuat Event"
+              message={error}
+            />
+          </View>
         ) : (
           <>
             <EventSection
@@ -138,26 +141,34 @@ export default function HomeScreen() {
               error=""
             />
 
-            {filteredEvents.length === 0 && (
-              <Text style={styles.empty}>
-                Event yang kamu cari tidak ditemukan.
-              </Text>
-            )}
+            {filteredEvents.length === 0 ? (
+              <View style={styles.stateWrap}>
+                <StateFeedbackCard
+                  mode="empty"
+                  title="Event Tidak Ditemukan"
+                  message="Coba gunakan kata kunci atau kategori lain."
+                />
+              </View>
+            ) : null}
           </>
         )}
 
         <CreatorsBanner />
 
         <View style={styles.upcomingSection}>
-          <Text style={styles.upcomingTitle}>Akan Segera Datang</Text>
-          <Text style={styles.upcomingSubtitle}>
-            Tandai kalender untuk event pilihanmu.
-          </Text>
+          <SectionHeading
+            title="Akan Segera Datang"
+            subtitle="Tandai kalender untuk event pilihanmu."
+            style={styles.upcomingHeading}
+          />
 
-          {loading ? null : error ? null : upcomingEvents.length === 0 ? (
-            <Text style={styles.empty}>
-              Belum ada event yang akan datang.
-            </Text>
+          {loading || error ? null : upcomingEvents.length === 0 ? (
+            <View style={styles.stateWrap}>
+              <StateFeedbackCard
+                mode="empty"
+                message="Belum ada event yang akan datang."
+              />
+            </View>
           ) : (
             <View style={styles.upcomingList}>
               {upcomingEvents.map((event) => (
@@ -169,7 +180,7 @@ export default function HomeScreen() {
 
         <View style={styles.footer}>
           <Text style={styles.footerBrand}>CUANTIX</Text>
-          <Text style={styles.footerText}>MADE FOR MUSIC LOVERS ✦</Text>
+          <Text style={styles.footerText}>YOUR TICKET, YOUR MOMENT.</Text>
         </View>
       </ScrollView>
     </View>
@@ -179,83 +190,48 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.background,
   },
   scrollContent: {
-    paddingBottom: 35,
+    paddingBottom: 125,
   },
   categoryHeading: {
     paddingHorizontal: 20,
-    marginTop: 27,
+    marginTop: 26,
   },
-  categoryTitle: {
-    color: "#241532",
-    fontSize: 17,
-    fontWeight: "900",
-  },
-  categorySubtitle: {
-    color: "#8A8292",
-    fontSize: 11,
-    marginTop: 5,
-  },
-  loading: {
-    alignItems: "center",
-    paddingVertical: 40,
-    gap: 10,
-  },
-  loadingText: {
-    color: "#8A8292",
-    fontSize: 12,
-  },
-  error: {
-    color: "#E5484D",
-    fontSize: 12,
-    textAlign: "center",
-    padding: 25,
+  stateWrap: {
+    paddingHorizontal: 20,
+    marginTop: 20,
   },
   upcomingSection: {
-    marginTop: 32,
+    marginTop: 30,
   },
-  upcomingTitle: {
-    color: "#241532",
-    fontSize: 18,
-    fontWeight: "900",
+  upcomingHeading: {
     paddingHorizontal: 20,
-  },
-  upcomingSubtitle: {
-    color: "#8A8292",
-    fontSize: 11,
-    paddingHorizontal: 20,
-    marginTop: 5,
-    marginBottom: 15,
+    marginBottom: 14,
   },
   upcomingList: {
     gap: 12,
   },
-  empty: {
-    color: "#8A8292",
-    fontSize: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-  },
   footer: {
-    alignItems: "center",
-    marginTop: 40,
-    paddingTop: 22,
+    alignItems: 'center',
+    marginTop: 36,
+    paddingTop: 20,
     borderTopWidth: 1,
-    borderTopColor: "#EEE8F3",
+    borderTopColor: colors.border,
+    marginHorizontal: 20,
   },
   footerBrand: {
-    color: "#7C3AED",
-    fontSize: 17,
-    fontWeight: "900",
+    color: colors.primary,
+    fontSize: 16,
+    fontWeight: '900',
     letterSpacing: 3,
   },
   footerText: {
-    color: "#9B91A3",
-    fontSize: 8,
-    fontWeight: "800",
-    letterSpacing: 2,
-    marginTop: 7,
+    color: colors.textSubtle,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1.5,
+    marginTop: 6,
   },
 });

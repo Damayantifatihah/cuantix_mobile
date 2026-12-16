@@ -1,19 +1,28 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
+  Alert,
   Image,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
-} from "react-native";
-import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { apiRequest } from "@/services/api";
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import {
+  PrimaryGradientButton,
+  StateFeedbackCard,
+  StatusPill,
+} from '@/components/ui/CuanTixPrimitives';
+import { CUANTIX_UI } from '@/constants/theme';
+import { apiRequest } from '@/services/api';
+
+const { colors, radius, shadow } = CUANTIX_UI;
 
 type Ticket = {
   id: number;
@@ -47,12 +56,15 @@ type EventData = {
 
 export default function EventDetailScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ slug: string }>();
 
   const [event, setEvent] = useState<EventData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
+  const [wishlisted, setWishlisted] = useState(false);
+  const [togglingWishlist, setTogglingWishlist] = useState(false);
 
   const handleBack = () => {
     if (router.canGoBack()) {
@@ -86,6 +98,18 @@ export default function EventDetailScreen() {
           if (tickets.length > 0) {
             setSelectedTicket(tickets[0]);
           }
+
+          apiRequest('/api/wishlists')
+            .then((r) => (r.ok ? r.json() : null))
+            .then((wData) => {
+              if (!mounted || !Array.isArray(wData?.data)) return;
+              const saved = wData.data.some(
+                (w: { event_id?: number | string }) =>
+                  String(w.event_id) === String(eventData.id),
+              );
+              setWishlisted(saved);
+            })
+            .catch(() => {});
         }
       } catch {
         if (mounted) {
@@ -127,8 +151,7 @@ export default function EventDetailScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color="#963DCE" size="large" />
-        <Text style={styles.muted}>Memuat detail event...</Text>
+        <StateFeedbackCard mode="loading" message="Memuat detail event..." />
       </View>
     );
   }
@@ -136,19 +159,55 @@ export default function EventDetailScreen() {
   if (error || !event) {
     return (
       <View style={styles.center}>
-        <Text style={styles.error}>
-          {error || "Event tidak ditemukan."}
-        </Text>
-
-        <Pressable onPress={handleBack} style={styles.backButton}>
-          <Text style={styles.backText}>Kembali</Text>
-        </Pressable>
+        <StateFeedbackCard
+          mode="error"
+          title="Event Tidak Ditemukan"
+          message={error || 'Event tidak ditemukan.'}
+          actionLabel="Kembali"
+          onAction={handleBack}
+        />
       </View>
     );
   }
 
   const tickets = event.tickets ?? [];
   const poster = event.poster || event.image;
+
+  const handleToggleWishlist = async () => {
+    if (!event || togglingWishlist) return;
+    setTogglingWishlist(true);
+
+    try {
+      if (wishlisted) {
+        const res = await apiRequest(
+          `/api/wishlists/${encodeURIComponent(String(event.id))}`,
+          { method: 'DELETE' },
+        );
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data?.message || 'Gagal menghapus dari wishlist.');
+        }
+        setWishlisted(false);
+      } else {
+        const res = await apiRequest('/api/wishlists', {
+          method: 'POST',
+          body: JSON.stringify({ event_id: Number(event.id) }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data?.message || 'Gagal menambahkan ke wishlist.');
+        }
+        setWishlisted(true);
+      }
+    } catch (err) {
+      Alert.alert(
+        'Wishlist',
+        err instanceof Error ? err.message : 'Tidak dapat memperbarui wishlist.',
+      );
+    } finally {
+      setTogglingWishlist(false);
+    }
+  };
 
   return (
     <View style={styles.screen}>
@@ -177,6 +236,22 @@ export default function EventDetailScreen() {
               />
             </Pressable>
           ),
+          headerRight: () => (
+            <Pressable
+              onPress={handleToggleWishlist}
+              hitSlop={12}
+              disabled={togglingWishlist}
+              accessibilityRole="button"
+              accessibilityLabel={wishlisted ? 'Hapus dari wishlist' : 'Simpan ke wishlist'}
+              style={{ padding: 6 }}
+            >
+              <Ionicons
+                name={wishlisted ? 'heart' : 'heart-outline'}
+                size={22}
+                color={wishlisted ? colors.pink : '#292033'}
+              />
+            </Pressable>
+          ),
         }}
       />
 
@@ -199,9 +274,10 @@ export default function EventDetailScreen() {
         </View>
 
         <View style={styles.content}>
-          <Text style={styles.category}>
-            {(event.category || "EVENT").toUpperCase()}
-          </Text>
+          <StatusPill
+            label={(event.category || 'EVENT').toUpperCase()}
+            tone="purple"
+          />
 
           <Text style={styles.title}>{event.title}</Text>
 
@@ -214,7 +290,7 @@ export default function EventDetailScreen() {
           <View style={styles.infoCard}>
             <View style={styles.infoRow}>
               <View style={styles.infoIcon}>
-                <Text>▦</Text>
+                <Ionicons name="calendar-outline" size={18} color={colors.primary} />
               </View>
 
               <View style={styles.infoContent}>
@@ -229,7 +305,7 @@ export default function EventDetailScreen() {
 
             <View style={styles.infoRow}>
               <View style={styles.infoIcon}>
-                <Text>⌖</Text>
+                <Ionicons name="location-outline" size={18} color={colors.primary} />
               </View>
 
               <View style={styles.infoContent}>
@@ -320,7 +396,12 @@ export default function EventDetailScreen() {
       </ScrollView>
 
       {tickets.length > 0 ? (
-        <View style={styles.bottomBar}>
+        <View
+          style={[
+            styles.bottomBar,
+            { paddingBottom: Math.max(insets.bottom, 16) },
+          ]}
+        >
           <View style={styles.bottomPrice}>
             <Text style={styles.bottomLabel}>Harga tiket</Text>
             <Text style={styles.bottomAmount}>
@@ -328,13 +409,14 @@ export default function EventDetailScreen() {
             </Text>
           </View>
 
-          <Pressable
+          <PrimaryGradientButton
+            title="Pilih Tiket"
             disabled={!selectedTicket}
             onPress={() => {
               if (!selectedTicket) return;
 
               router.push({
-                pathname: "/checkout" as any,
+                pathname: '/checkout' as any,
                 params: {
                   event: event.slug || String(params.slug),
                   eventId: String(event.id),
@@ -343,21 +425,8 @@ export default function EventDetailScreen() {
                 },
               });
             }}
-            style={({ pressed }) => [
-              styles.buyButton,
-              pressed && styles.buyButtonPressed,
-              !selectedTicket && styles.buyButtonDisabled,
-            ]}
-          >
-            <LinearGradient
-              colors={["#963DCE", "#E91E8C"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.buyButtonGradient}
-            >
-              <Text style={styles.buyButtonText}>Pilih Tiket</Text>
-            </LinearGradient>
-          </Pressable>
+            style={styles.buyButton}
+          />
         </View>
       ) : null}
     </View>
@@ -371,11 +440,9 @@ const styles = StyleSheet.create({
   },
   center: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#FFFFFF",
-    padding: 24,
-    gap: 12,
+    justifyContent: 'center',
+    backgroundColor: colors.background,
+    padding: 20,
   },
   headerBack: {
     marginRight: 12,
@@ -422,30 +489,27 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   title: {
-    color: "#21182B",
-    fontSize: 27,
-    lineHeight: 34,
-    fontWeight: "900",
+    color: colors.text,
+    fontSize: 25,
+    lineHeight: 32,
+    fontWeight: '900',
     letterSpacing: -0.5,
+    marginTop: 12,
   },
   organizer: {
-    color: "#89818E",
-    fontSize: 12,
+    color: colors.textMuted,
+    fontSize: 13,
     marginTop: 8,
   },
   infoCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
+    backgroundColor: colors.background,
+    borderRadius: radius.lg,
     paddingHorizontal: 18,
     paddingVertical: 18,
-    marginTop: 23,
+    marginTop: 22,
     borderWidth: 1,
-    borderColor: "#EEE5F3",
-    shadowColor: "#5B247E",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
+    borderColor: colors.border,
+    ...shadow,
   },
   infoRow: {
     flexDirection: "row",
@@ -593,8 +657,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   buyButton: {
-    borderRadius: 13,
-    overflow: "hidden",
+    minWidth: 152,
   },
   buyButtonGradient: {
     minWidth: 145,

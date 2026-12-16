@@ -33,7 +33,11 @@ export function formatSeatCode(
   colIndex: number
 ): string {
   const row = getRowLabel(rowIndex);
-  const prefix = zone.rowPrefix || "";
+  const prefix = String(zone.rowPrefix || "").trim().toUpperCase();
+
+  if (!prefix || prefix === "A") {
+    return `${row}${colIndex + 1}`;
+  }
 
   return `${prefix}${row}${colIndex + 1}`;
 }

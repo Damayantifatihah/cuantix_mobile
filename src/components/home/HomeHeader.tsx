@@ -1,7 +1,11 @@
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { StyleSheet, TextInput, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { CUANTIX_UI } from '@/constants/theme';
+
+const { colors, radius } = CUANTIX_UI;
 
 type HomeHeaderProps = {
   searchQuery: string;
@@ -13,35 +17,46 @@ export default function HomeHeader({
   onSearchChange,
 }: HomeHeaderProps) {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
 
   return (
     <View style={[styles.container, { paddingTop: Math.max(insets.top, 14) }]}>
       <View style={styles.searchBox}>
         <MaterialCommunityIcons
           name="magnify"
-          size={22}
-          color="#8A8292"
+          size={20}
+          color={colors.textMuted}
         />
         <TextInput
           style={styles.searchInput}
           placeholder="Cari konser, artis, atau event..."
-          placeholderTextColor="#A49BAE"
+          placeholderTextColor={colors.textSubtle}
           value={searchQuery}
           onChangeText={onSearchChange}
           returnKeyType="search"
         />
+        {searchQuery.length > 0 ? (
+          <Pressable onPress={() => onSearchChange('')} hitSlop={8}>
+            <Ionicons name="close-circle" size={18} color={colors.textSubtle} />
+          </Pressable>
+        ) : null}
       </View>
 
-      <View style={styles.action}>
+      <Pressable
+        onPress={() => router.push('/notifications' as any)}
+        style={styles.action}
+        accessibilityRole="button"
+        accessibilityLabel="Notifikasi"
+      >
         <View style={styles.iconCircle}>
           <MaterialCommunityIcons
             name="bell-outline"
-            size={23}
-            color="#7C3AED"
+            size={22}
+            color={colors.primary}
           />
         </View>
         <View style={styles.onlineDot} />
-      </View>
+      </Pressable>
     </View>
   );
 }
@@ -49,50 +64,51 @@ export default function HomeHeader({
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 20,
-    paddingBottom: 18,
-    flexDirection: "row",
-    alignItems: "center",
+    paddingBottom: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
+    backgroundColor: colors.background,
   },
   searchBox: {
     flex: 1,
     height: 48,
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
     paddingHorizontal: 14,
-    backgroundColor: "#F9F7FC",
+    backgroundColor: colors.softBackground,
     borderWidth: 1,
-    borderColor: "#E7DDF2",
-    borderRadius: 15,
+    borderColor: colors.border,
+    borderRadius: radius.md,
   },
   searchInput: {
     flex: 1,
-    color: "#241532",
-    fontSize: 12,
+    color: colors.text,
+    fontSize: 13,
     paddingVertical: 0,
   },
   action: {
-    position: "relative",
+    position: 'relative',
   },
   iconCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 15,
-    backgroundColor: "#F5F0FB",
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    backgroundColor: colors.softBackground,
     borderWidth: 1,
-    borderColor: "#E7DDF2",
-    alignItems: "center",
-    justifyContent: "center",
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   onlineDot: {
-    position: "absolute",
+    position: 'absolute',
     width: 9,
     height: 9,
     borderRadius: 5,
-    backgroundColor: "#E91E8C",
+    backgroundColor: colors.pink,
     borderWidth: 2,
-    borderColor: "#FFFFFF",
+    borderColor: colors.background,
     right: -1,
     top: -1,
   },

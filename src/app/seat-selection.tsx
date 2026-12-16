@@ -1,4 +1,5 @@
 
+import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -7,11 +8,16 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
+import { StatusBar } from "expo-status-bar";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { apiRequest } from "@/services/api";
 import VenueMapNative from "@/components/seating/VenueMapNative";
+import { PaymentTimerBanner, PrimaryGradientButton } from "@/components/ui/CuanTixPrimitives";
+import { CUANTIX_UI } from "@/constants/theme";
 
 import type {
   BookedSeatRecord,
@@ -91,6 +97,10 @@ function getSeatCode(
     .trim()
     .toUpperCase();
 
+  if (!prefix || prefix === "A") {
+    return `${getRowLabel(rowIndex)}${colIndex + 1}`;
+  }
+
   return `${prefix}${getRowLabel(rowIndex)}${colIndex + 1}`;
 }
 
@@ -128,13 +138,29 @@ export default function SeatSelectionScreen() {
     ticketId?: string;
     ticket?: string;
     quantity?: string;
+    expiresAt?: string | string[];
   }>();
 
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const mapFrameHeight = Math.round(
+    Math.min(Math.max((width - 66) * (500 / 800), 205), 310)
+  );
 
   const eventSlug = Array.isArray(params.event)
     ? params.event[0]
     : params.event;
+
+  const expiresAtParam = Array.isArray(params.expiresAt)
+    ? params.expiresAt[0]
+    : params.expiresAt;
+
+  const [deadline] = useState<string>(
+    () =>
+      expiresAtParam ||
+      new Date(Date.now() + 15 * 60 * 1000).toISOString()
+  );
 
   const ticketName = String(params.ticket || "");
 
@@ -214,15 +240,14 @@ export default function SeatSelectionScreen() {
   }, [layout]);
 
   const numberedZones = useMemo(() => {
+    const target = ticketName.trim().toLowerCase();
     return allZones.filter((zone) => {
-      const zoneTicket = String(
-        zone.ticketName || zone.name || ""
-      )
-        .trim()
-        .toLowerCase();
+      const zTicket = String(zone.ticketName || "").trim().toLowerCase();
+      const zName = String(zone.name || "").trim().toLowerCase();
+      const matches = zTicket === target || (!zTicket && zName === target);
 
       return (
-        zoneTicket === ticketName.trim().toLowerCase() &&
+        matches &&
         zone.type === "seated" &&
         zone.isNumbered !== false
       );
@@ -324,6 +349,7 @@ export default function SeatSelectionScreen() {
         ticket: ticketName,
         quantity: String(quantity),
         selectedSeats: JSON.stringify(seats),
+        expiresAt: deadline,
       },
     });
   }
@@ -425,6 +451,7 @@ export default function SeatSelectionScreen() {
 
   return (
     <>
+      <StatusBar style="dark" />
       <Stack.Screen
         options={{
           title: "Pilih Kursi",
@@ -444,6 +471,8 @@ export default function SeatSelectionScreen() {
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
+          <PaymentTimerBanner expiresAt={deadline} />
+
           {/* PROGRESS */}
 
           <View style={styles.stepRow}>
@@ -470,9 +499,11 @@ export default function SeatSelectionScreen() {
 
           <View style={styles.eventCard}>
             <View style={styles.eventIcon}>
-              <Text style={styles.eventIconText}>
-                ♫
-              </Text>
+              <Ionicons
+                name="musical-notes-outline"
+                size={21}
+                color={C.purple}
+              />
             </View>
 
             <View style={styles.eventInfo}>
@@ -518,7 +549,12 @@ export default function SeatSelectionScreen() {
                 </View>
               </View>
 
-              <View style={styles.mapFrame}>
+              <View
+                style={[
+                  styles.mapFrame,
+                  { height: mapFrameHeight },
+                ]}
+              >
                 <VenueMapNative
                   zones={allZones}
                   venueId={layout.venueId}
@@ -881,7 +917,12 @@ export default function SeatSelectionScreen() {
 
         {/* BOTTOM CHECKOUT BAR */}
 
-        <View style={styles.bottomBar}>
+        <View
+          style={[
+            styles.bottomBar,
+            { paddingBottom: Math.max(insets.bottom, 14) },
+          ]}
+        >
           <View>
             <Text style={styles.bottomLabel}>
               Kursi dipilih
@@ -892,21 +933,14 @@ export default function SeatSelectionScreen() {
             </Text>
           </View>
 
-          <Pressable
+          <PrimaryGradientButton
+            title="Lanjutkan"
             disabled={selectedCount !== quantity}
             onPress={() =>
               navigateToCustomerData(selectedSeats)
             }
-            style={[
-              styles.primaryButton,
-              selectedCount !== quantity &&
-                styles.buttonDisabled,
-            ]}
-          >
-            <Text style={styles.primaryButtonText}>
-              Lanjutkan →
-            </Text>
-          </Pressable>
+            style={styles.continueCta}
+          />
         </View>
       </View>
     </>
@@ -928,8 +962,8 @@ const styles = StyleSheet.create({
   },
 
   content: {
-    padding: 18,
-    paddingBottom: 30,
+    padding: 20,
+    paddingBottom: 32,
   },
 
   flexOne: {
@@ -1089,12 +1123,11 @@ const styles = StyleSheet.create({
 
   mapFrame: {
     width: "100%",
-    height: 290,
     backgroundColor: "#0B1020",
     borderRadius: 14,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "#E8DDF4",
+    borderColor: CUANTIX_UI.colors.border,
   },
 
   mapLegend: {
@@ -1399,11 +1432,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 19,
-    paddingVertical: 13,
+    paddingHorizontal: 20,
+    paddingTop: 13,
     backgroundColor: C.white,
     borderTopWidth: 1,
     borderTopColor: C.border,
+  },
+  continueCta: {
+    minWidth: 152,
   },
 
   bottomLabel: {

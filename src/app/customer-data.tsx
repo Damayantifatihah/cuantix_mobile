@@ -1,430 +1,383 @@
-
-import { useEffect, useState } from "react";
+import { Ionicons } from '@expo/vector-icons';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
-} from "react-native";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { apiRequest } from "@/services/api";
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-type UserProfile = {
-  id: number | string;
-  name: string;
-  email: string;
-  phone?: string | null;
-};
+import {
+  PaymentTimerBanner,
+  PrimaryGradientButton,
+  StatusPill,
+} from '@/components/ui/CuanTixPrimitives';
+import { CUANTIX_UI } from '@/constants/theme';
+import { apiRequest } from '@/services/api';
+import type { SelectedSeatItem } from '@/types/seating';
 
-type SelectedSeat = {
-  zoneId: string;
-  section: string;
-  seat: string;
-};
+const { colors, radius, shadow } = CUANTIX_UI;
+
+function getParam(value?: string | string[]) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function parseSelectedSeats(raw?: string): SelectedSeatItem[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function CustomerDataScreen() {
   const params = useLocalSearchParams<{
-    event?: string;
-    eventId?: string;
-    ticketId?: string;
-    ticket?: string;
-    quantity?: string;
-    selectedSeats?: string;
+    event?: string | string[];
+    eventId?: string | string[];
+    ticketId?: string | string[];
+    ticket?: string | string[];
+    quantity?: string | string[];
+    selectedSeats?: string | string[];
+    expiresAt?: string | string[];
   }>();
 
   const router = useRouter();
-  const quantity = Math.max(1, Number(params.quantity) || 1);
 
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  const eventSlug = getParam(params.event) || '';
+  const eventId = getParam(params.eventId) || '';
+  const ticketId = getParam(params.ticketId) || '';
+  const ticketName = getParam(params.ticket) || 'Tiket';
+  const quantity = Math.max(1, Number(getParam(params.quantity)) || 1);
+  const selectedSeatsRaw = getParam(params.selectedSeats) || '';
+  const selectedSeats = useMemo(
+    () => parseSelectedSeats(selectedSeatsRaw),
+    [selectedSeatsRaw],
+  );
+  const [deadline] = useState<string>(
+    () =>
+      getParam(params.expiresAt) ||
+      new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+  );
 
-  const [loadingProfile, setLoadingProfile] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
 
-  // Membaca pilihan kursi dari halaman seat-selection.
-  function getSelectedSeats(): SelectedSeat[] {
-    if (!params.selectedSeats) return [];
+  const [accountLoading, setAccountLoading] = useState(true);
+  const [accountError, setAccountError] = useState('');
+  const [missingPhoneHint, setMissingPhoneHint] = useState(false);
 
-    try {
-      const parsed = JSON.parse(params.selectedSeats);
+  // Track which fields the user manually edited so async autofill never overwrites them
+  const editedRef = useRef<{ name: boolean; email: boolean; phone: boolean }>({
+    name: false,
+    email: false,
+    phone: false,
+  });
 
-      if (!Array.isArray(parsed)) {
-        throw new Error("Format pilihan kursi tidak valid.");
-      }
-
-      return parsed.map((seat) => {
-        if (
-          !seat.zoneId ||
-          !seat.section ||
-          !seat.seat
-        ) {
-          throw new Error("Data kursi tidak lengkap.");
-        }
-
-        return {
-          zoneId: String(seat.zoneId),
-          section: String(seat.section),
-          seat: String(seat.seat),
-        };
-      });
-    } catch {
-      throw new Error(
-        "Pilihan kursi tidak dapat dibaca. Silakan pilih kursi kembali."
-      );
-    }
-  }
-
-  const selectedSeats = (() => {
-    try {
-      return getSelectedSeats();
-    } catch {
-      return [];
-    }
-  })();
-
-  // Mengambil data akun yang sedang login.
   useEffect(() => {
-    let active = true;
+    let mounted = true;
 
-    async function loadProfile() {
+    async function loadAccountData() {
       try {
-        setLoadingProfile(true);
+        setAccountLoading(true);
+        setAccountError('');
 
-        const response = await apiRequest("/api/auth/me");
-        const result = await response.json();
-
-        if (response.status === 401) {
-          Alert.alert(
-            "Login diperlukan",
-            "Silakan login terlebih dahulu untuk melanjutkan checkout.",
-            [
-              {
-                text: "Login",
-                onPress: () => router.replace("/auth/login" as any),
-              },
-            ]
-          );
-          return;
-        }
+        const response = await apiRequest('/api/auth/me');
+        const result = await response.json().catch(() => ({}));
 
         if (!response.ok) {
-          throw new Error(result.message || "Gagal mengambil profil.");
+          throw new Error(
+            result?.message ||
+              'Data akun belum dapat dimuat otomatis. Silakan isi manual.',
+          );
         }
 
-        const user: UserProfile = result.user;
+        const user =
+          result?.user ?? result?.data?.user ?? result?.data ?? result;
 
-        if (!user) {
-          throw new Error("Data akun tidak ditemukan.");
-        }
+        if (!mounted || !user) return;
 
-        if (active) {
-          setName(user.name || "");
-          setEmail(user.email || "");
-          setPhone(user.phone || "");
+        const fetchedName = String(
+          user.name || user.full_name || user.username || '',
+        ).trim();
+        const fetchedEmail = String(user.email || '').trim();
+        const fetchedPhone = String(user.phone || '').trim();
+
+        if (!editedRef.current.name && fetchedName) {
+          setName(fetchedName);
         }
-      } catch (error) {
-        if (active) {
-          Alert.alert(
-            "Gagal memuat profil",
-            error instanceof Error
-              ? error.message
-              : "Tidak dapat mengambil data akun."
+        if (!editedRef.current.email && fetchedEmail) {
+          setEmail(fetchedEmail);
+        }
+        if (!editedRef.current.phone) {
+          if (fetchedPhone) {
+            setPhone(fetchedPhone);
+            setMissingPhoneHint(false);
+          } else {
+            setMissingPhoneHint(true);
+          }
+        }
+      } catch (err) {
+        if (mounted) {
+          setAccountError(
+            err instanceof Error
+              ? err.message
+              : 'Gagal memuat data akun. Kamu tetap dapat mengisi form secara manual.',
           );
         }
       } finally {
-        if (active) setLoadingProfile(false);
+        if (mounted) setAccountLoading(false);
       }
     }
 
-    loadProfile();
+    loadAccountData();
 
     return () => {
-      active = false;
+      mounted = false;
     };
   }, []);
 
-  async function createOrder() {
+  function handleNameChange(value: string) {
+    editedRef.current.name = true;
+    setName(value);
+  }
+
+  function handleEmailChange(value: string) {
+    editedRef.current.email = true;
+    setEmail(value);
+  }
+
+  function handlePhoneChange(value: string) {
+    editedRef.current.phone = true;
+    setPhone(value);
+    if (value.trim()) setMissingPhoneHint(false);
+  }
+
+  function continueToSummary() {
     if (!name.trim() || !email.trim() || !phone.trim()) {
       Alert.alert(
-        "Data belum lengkap",
-        "Nama, email, dan nomor telepon wajib diisi."
+        'Data belum lengkap',
+        'Nama lengkap, email, dan nomor telepon wajib diisi.',
       );
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      Alert.alert("Email tidak valid", "Periksa kembali alamat email.");
+      Alert.alert('Email tidak valid', 'Periksa kembali alamat email.');
       return;
     }
 
-    if (!params.eventId || !params.ticketId) {
+    const digitsOnly = phone.replace(/\D/g, '');
+    if (digitsOnly.length < 8) {
       Alert.alert(
-        "Data tiket tidak tersedia",
-        "Silakan kembali ke checkout."
+        'Nomor telepon tidak valid',
+        'Masukkan nomor telepon aktif minimal 8 digit.',
       );
       return;
     }
 
-    let seats: SelectedSeat[];
-
-    try {
-      seats = getSelectedSeats();
-    } catch (error) {
-      Alert.alert(
-        "Pilihan kursi bermasalah",
-        error instanceof Error ? error.message : "Pilih kursi kembali."
-      );
+    if (!eventId || !ticketId) {
+      Alert.alert('Data tiket tidak tersedia', 'Silakan kembali ke checkout.');
       return;
     }
 
-    // Jika memilih kursi bernomor, jumlahnya harus sesuai tiket.
-    if (seats.length > 0 && seats.length !== quantity) {
-      Alert.alert(
-        "Jumlah kursi tidak sesuai",
-        `Kamu membeli ${quantity} tiket, jadi harus memilih ${quantity} kursi.`
-      );
-      return;
-    }
-
-    try {
-      setSubmitting(true);
-
-      const expiresAt = new Date(
-        Date.now() + 15 * 60 * 1000
-      ).toISOString();
-
-      const orderItem: {
-        ticket_type_id: number;
-        quantity: number;
-        selected_seats?: {
-          zone_id: string;
-          section: string;
-          seat_code: string;
-        }[];
-      } = {
-        ticket_type_id: Number(params.ticketId),
-        quantity,
-      };
-
-      // Kirim kursi hanya jika pengguna memilih kursi bernomor.
-      if (seats.length > 0) {
-        orderItem.selected_seats = seats.map((seat) => ({
-          zone_id: seat.zoneId,
-          section: seat.section,
-          seat_code: seat.seat,
-        }));
-      }
-
-      const response = await apiRequest("/api/orders", {
-        method: "POST",
-        body: JSON.stringify({
-          event_id: Number(params.eventId),
-          items: [orderItem],
-          customer_details: {
-            name: name.trim(),
-            email: email.trim(),
-            phone: phone.trim(),
-          },
-          expires_at: expiresAt,
-        }),
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        if (result.code === "SEAT_CONFLICT") {
-          throw new Error(
-            "Maaf, salah satu kursi baru saja dipesan pengguna lain. Silakan kembali dan pilih kursi yang masih tersedia."
-          );
-        }
-
-        if (result.code === "TICKET_QUOTA_EXCEEDED") {
-          throw new Error(
-            "Stok tiket tidak mencukupi. Silakan kurangi jumlah tiket."
-          );
-        }
-
-        throw new Error(result.message || "Pesanan gagal dibuat.");
-      }
-
-      const orderCode = result.order?.order_code;
-      const redirectUrl = result.redirect_url;
-      const snapToken = result.snap_token;
-
-      if (!orderCode) {
-        throw new Error("Kode pesanan tidak diterima dari server.");
-      }
-
-      if (!result.midtrans_configured || (!redirectUrl && !snapToken)) {
-        Alert.alert(
-          "Pesanan berhasil dibuat",
-          `Kode pesanan: ${orderCode}\n\nMidtrans belum tersedia. Hubungi admin untuk pengecekan pesanan.`
-        );
-        return;
-      }
-
-      router.push({
-        pathname: "/payment" as any,
-        params: {
-          orderCode,
-          redirectUrl: redirectUrl || "",
-          snapToken: snapToken || "",
-          expiresAt: result.order?.expires_at || expiresAt,
-        },
-      });
-    } catch (error) {
-      Alert.alert(
-        "Checkout gagal",
-        error instanceof Error
-          ? error.message
-          : "Terjadi kesalahan saat membuat pesanan."
-      );
-    } finally {
-      setSubmitting(false);
-    }
+    router.push({
+      pathname: '/order-summary' as any,
+      params: {
+        event: eventSlug,
+        eventId,
+        ticketId,
+        ticket: ticketName,
+        quantity: String(quantity),
+        selectedSeats: selectedSeatsRaw,
+        expiresAt: deadline,
+        buyerName: name.trim(),
+        buyerEmail: email.trim(),
+        buyerPhone: phone.trim(),
+      },
+    });
   }
 
   return (
     <>
+      <StatusBar style="dark" />
       <Stack.Screen
         options={{
-          title: "Data Pemesan",
-          headerTintColor: "#7C3AED",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTitleStyle: { color: "#24192D" },
+          title: 'Data Pemesan',
+          headerShown: true,
+          headerTintColor: colors.text,
+          headerStyle: { backgroundColor: colors.background },
+          headerTitleStyle: { color: colors.text, fontWeight: '700' },
         }}
       />
 
-      <KeyboardAvoidingView
-        style={styles.screen}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
+      <SafeAreaView style={styles.screen} edges={['bottom']}>
+        <KeyboardAvoidingView
+          style={styles.screen}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <Text style={styles.eyebrow}>CUANTIX CHECKOUT</Text>
-          <Text style={styles.title}>Data Pemesan</Text>
+          <ScrollView
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <PaymentTimerBanner expiresAt={deadline} />
 
-          <View style={styles.orderCard}>
-            <Text style={styles.label}>EVENT</Text>
-            <Text style={styles.eventName}>
-              {params.event || "Event"}
+            <View style={styles.stepWrap}>
+              <Text style={styles.stepLabel}>
+                {selectedSeats.length > 0
+                  ? 'LANGKAH 3 DARI 4 · DATA PEMESAN'
+                  : 'LANGKAH 2 DARI 3 · DATA PEMESAN'}
+              </Text>
+              <View style={styles.stepTrack}>
+                <View style={styles.stepProgress} />
+              </View>
+            </View>
+
+            <Text style={styles.title}>Data Pemesan</Text>
+            <Text style={styles.subtitle}>
+              E-ticket dan konfirmasi pesanan akan dikirim ke detail berikut.
             </Text>
 
-            <View style={styles.divider} />
+            {accountLoading ? (
+              <View style={styles.accountBanner}>
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={styles.accountBannerText}>
+                  Mengisi otomatis dari akun yang login...
+                </Text>
+              </View>
+            ) : accountError ? (
+              <View style={styles.warningBanner}>
+                <Ionicons
+                  name="alert-circle-outline"
+                  size={18}
+                  color={colors.warning}
+                />
+                <Text style={styles.warningBannerText}>{accountError}</Text>
+              </View>
+            ) : null}
 
-            <Text style={styles.label}>TIKET</Text>
-            <Text style={styles.ticketName}>
-              {params.ticket || "Tiket"}
-            </Text>
+            <View style={styles.orderCard}>
+              <View style={styles.orderTopRow}>
+                <Text style={styles.label}>EVENT</Text>
+                <StatusPill label={`${quantity} TIKET`} tone="purple" />
+              </View>
+              <Text style={styles.eventName}>{eventSlug || 'Event'}</Text>
 
-            <Text style={styles.quantity}>
-              Jumlah {quantity} tiket
-            </Text>
+              <View style={styles.divider} />
 
-            {selectedSeats.length > 0 && (
-              <>
-                <View style={styles.divider} />
-                <Text style={styles.label}>KURSI PILIHAN</Text>
+              <Text style={styles.label}>KATEGORI TIKET</Text>
+              <Text style={styles.ticketName}>{ticketName}</Text>
 
-                <View style={styles.seatList}>
-                  {selectedSeats.map((seat) => (
+              {selectedSeats.length > 0 ? (
+                <View style={styles.seatsWrap}>
+                  {selectedSeats.map((s) => (
                     <View
-                      key={`${seat.zoneId}-${seat.seat}`}
+                      key={`${s.zoneId}-${s.seat}`}
                       style={styles.seatChip}
                     >
                       <Text style={styles.seatChipText}>
-                        {seat.section} · {seat.seat}
+                        {s.section} · {s.seat}
                       </Text>
                     </View>
                   ))}
                 </View>
-              </>
-            )}
-          </View>
-
-          <Text style={styles.sectionTitle}>
-            Informasi Pemesan
-          </Text>
-
-          {loadingProfile ? (
-            <View style={styles.loading}>
-              <ActivityIndicator color="#7C3AED" />
-              <Text style={styles.loadingText}>
-                Mengambil data akun...
-              </Text>
+              ) : null}
             </View>
-          ) : (
-            <>
+
+            <View style={styles.formCard}>
+              <Text style={styles.sectionTitle}>Informasi Pemesan</Text>
+
               <Text style={styles.fieldLabel}>Nama lengkap</Text>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder="Masukkan nama lengkap"
-                placeholderTextColor="#A49AAA"
-                style={styles.input}
-                autoCapitalize="words"
-              />
-
-              <Text style={styles.fieldLabel}>Email</Text>
-              <TextInput
-                value={email}
-                onChangeText={setEmail}
-                placeholder="nama@email.com"
-                placeholderTextColor="#A49AAA"
-                style={styles.input}
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
-
-              <Text style={styles.fieldLabel}>Nomor telepon</Text>
-              <TextInput
-                value={phone}
-                onChangeText={setPhone}
-                placeholder="08xxxxxxxxxx"
-                placeholderTextColor="#A49AAA"
-                style={styles.input}
-                keyboardType="phone-pad"
-              />
-
-              <Text style={styles.editHint}>
-                Data diambil dari profil akun kamu. Kamu tetap bisa
-                mengubahnya sebelum membuat pesanan.
-              </Text>
-
-              <View style={styles.notice}>
-                <Text style={styles.noticeText}>
-                  Pastikan data yang kamu masukkan benar agar informasi
-                  pesanan dan pembayaran dapat diterima.
-                </Text>
+              <View style={styles.inputWrap}>
+                <Ionicons
+                  name="person-outline"
+                  size={18}
+                  color={colors.primary}
+                />
+                <TextInput
+                  value={name}
+                  onChangeText={handleNameChange}
+                  placeholder="Masukkan nama lengkap"
+                  placeholderTextColor={colors.textSubtle}
+                  style={styles.input}
+                  autoCapitalize="words"
+                />
               </View>
 
-              <Pressable
-                style={[
-                  styles.submitButton,
-                  submitting && styles.disabled,
-                ]}
-                onPress={createOrder}
-                disabled={submitting}
-              >
-                {submitting ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.submitText}>Buat Pesanan</Text>
-                )}
-              </Pressable>
-            </>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+              <Text style={styles.fieldLabel}>Email</Text>
+              <View style={styles.inputWrap}>
+                <Ionicons
+                  name="mail-outline"
+                  size={18}
+                  color={colors.primary}
+                />
+                <TextInput
+                  value={email}
+                  onChangeText={handleEmailChange}
+                  placeholder="nama@email.com"
+                  placeholderTextColor={colors.textSubtle}
+                  style={styles.input}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
+              </View>
+
+              <Text style={styles.fieldLabel}>Nomor telepon</Text>
+              <View style={styles.inputWrap}>
+                <Ionicons
+                  name="call-outline"
+                  size={18}
+                  color={colors.primary}
+                />
+                <TextInput
+                  value={phone}
+                  onChangeText={handlePhoneChange}
+                  placeholder="08xxxxxxxxxx"
+                  placeholderTextColor={colors.textSubtle}
+                  style={styles.input}
+                  keyboardType="phone-pad"
+                />
+              </View>
+
+              {missingPhoneHint ? (
+                <Text style={styles.fieldHint}>
+                  Nomor HP belum tersimpan pada akunmu. Mohon lengkapi nomor HP
+                  aktif.
+                </Text>
+              ) : null}
+            </View>
+
+            <View style={styles.notice}>
+              <Ionicons
+                name="shield-checkmark-outline"
+                size={18}
+                color={colors.primary}
+              />
+              <Text style={styles.noticeText}>
+                Pastikan data pemesan sudah benar sebelum meninjau ringkasan
+                pesanan.
+              </Text>
+            </View>
+
+            <PrimaryGradientButton
+              title="Lanjut ke Ringkasan"
+              onPress={continueToSummary}
+              style={styles.submitButton}
+            />
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
     </>
   );
 }
@@ -432,142 +385,200 @@ export default function CustomerDataScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.background,
   },
   content: {
-    padding: 22,
-    paddingBottom: 40,
-  },
-  eyebrow: {
-    color: "#923ED0",
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 2,
-  },
-  title: {
-    color: "#24192D",
-    fontSize: 28,
-    fontWeight: "900",
-    marginTop: 8,
-    marginBottom: 24,
-  },
-  orderCard: {
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#EEE5F3",
-    borderRadius: 18,
     padding: 20,
+    paddingBottom: 32,
   },
-  label: {
-    color: "#923ED0",
+  stepWrap: {
+    marginBottom: 16,
+  },
+  stepLabel: {
+    color: colors.primary,
     fontSize: 10,
-    fontWeight: "800",
+    fontWeight: '800',
     letterSpacing: 1.5,
   },
-  eventName: {
-    color: "#24192D",
-    fontSize: 19,
-    fontWeight: "800",
+  stepTrack: {
+    height: 4,
+    borderRadius: 4,
+    backgroundColor: colors.softBackground,
     marginTop: 8,
+    overflow: 'hidden',
+  },
+  stepProgress: {
+    width: '66%',
+    height: '100%',
+    backgroundColor: colors.pink,
+    borderRadius: 4,
+  },
+  title: {
+    color: colors.text,
+    fontSize: 26,
+    fontWeight: '900',
+    letterSpacing: -0.6,
+  },
+  subtitle: {
+    color: colors.textMuted,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 5,
+    marginBottom: 16,
+  },
+  accountBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: '#E4D7FD',
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginBottom: 14,
+  },
+  accountBannerText: {
+    flex: 1,
+    color: colors.primaryDeep,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  warningBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.warningSoft,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginBottom: 14,
+  },
+  warningBannerText: {
+    flex: 1,
+    color: colors.warning,
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 17,
+  },
+  orderCard: {
+    backgroundColor: colors.softBackground,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    padding: 18,
+    marginBottom: 16,
+  },
+  orderTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  label: {
+    color: colors.primary,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.4,
+  },
+  eventName: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: '800',
+    marginTop: 7,
   },
   ticketName: {
-    color: "#24192D",
-    fontSize: 16,
-    fontWeight: "700",
-    marginTop: 8,
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '700',
+    marginTop: 6,
   },
-  quantity: {
-    color: "#81758D",
-    marginTop: 8,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: "#EEE5F3",
-    marginVertical: 16,
-  },
-  seatList: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+  seatsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginTop: 12,
   },
   seatChip: {
-    backgroundColor: "#F1E8FF",
-    borderRadius: 9,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: '#E2D4FC',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
   seatChipText: {
-    color: "#6D28D9",
-    fontSize: 12,
-    fontWeight: "700",
+    color: colors.primary,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: 14,
+  },
+  formCard: {
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    padding: 18,
+    ...shadow,
   },
   sectionTitle: {
-    color: "#24192D",
-    fontSize: 19,
-    fontWeight: "800",
-    marginTop: 28,
-    marginBottom: 18,
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: '800',
+    marginBottom: 12,
   },
   fieldLabel: {
-    color: "#493B55",
-    fontSize: 13,
-    fontWeight: "700",
-    marginBottom: 9,
-    marginTop: 16,
-  },
-  input: {
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E7DDED",
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 15,
-    color: "#24192D",
-    fontSize: 14,
-  },
-  editHint: {
-    color: "#81758D",
-    fontSize: 11,
-    lineHeight: 17,
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 7,
     marginTop: 10,
   },
-  loading: {
-    alignItems: "center",
-    padding: 30,
+  inputWrap: {
+    height: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.softBackground,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
   },
-  loadingText: {
-    color: "#81758D",
-    marginTop: 12,
-    fontSize: 13,
+  input: {
+    flex: 1,
+    color: colors.text,
+    fontSize: 14,
+  },
+  fieldHint: {
+    color: colors.warning,
+    fontSize: 11.5,
+    fontWeight: '600',
+    marginTop: 7,
   },
   notice: {
-    backgroundColor: "#F8F3FC",
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: colors.softBackground,
     borderWidth: 1,
-    borderColor: "#EEE5F3",
-    borderRadius: 14,
-    padding: 15,
-    marginTop: 24,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: 14,
+    marginTop: 16,
   },
   noticeText: {
-    color: "#756985",
+    flex: 1,
+    color: colors.textMuted,
     fontSize: 12,
-    lineHeight: 19,
+    lineHeight: 18,
   },
   submitButton: {
-    backgroundColor: "#7C3AED",
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 17,
-    marginTop: 25,
-  },
-  submitText: {
-    color: "#FFFFFF",
-    fontWeight: "900",
-    fontSize: 15,
-  },
-  disabled: {
-    opacity: 0.6,
+    marginTop: 20,
   },
 });

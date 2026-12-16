@@ -320,7 +320,7 @@ export function OnboardingScreen({
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
 
       <View style={styles.backgroundGlow} />
       <View style={styles.backgroundGlowBottom} />
@@ -976,8 +976,8 @@ backgroundGlowBottom: {
     height: 39,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: PALETTE.champagne,
-    backgroundColor: '#38234F',
+    borderColor: '#E9D5FF',
+    backgroundColor: '#F8F5FC',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1108,7 +1108,7 @@ skipText: {
     justifyContent: 'center',
   },
   nextText: {
-    color: PALETTE.white,
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '800',
   },

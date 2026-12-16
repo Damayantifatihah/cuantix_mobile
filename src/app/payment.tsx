@@ -1,30 +1,43 @@
-
-import { useCallback, useEffect, useState } from "react";
+import { Ionicons } from '@expo/vector-icons';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import * as WebBrowser from 'expo-web-browser';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   AppState,
   Linking,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
-} from "react-native";
-import { Stack, useLocalSearchParams } from "expo-router";
-import { apiRequest } from "@/services/api";
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import {
+  PaymentTimerBanner,
+  PrimaryGradientButton,
+  SecondaryOutlineButton,
+  StateFeedbackCard,
+  StatusPill,
+} from '@/components/ui/CuanTixPrimitives';
+import { CUANTIX_UI } from '@/constants/theme';
+import { useDeadlineTimer } from '@/hooks/useDeadlineTimer';
+import { apiRequest } from '@/services/api';
+
+const { colors, radius, shadow } = CUANTIX_UI;
 
 type PaymentStatus =
-  | "pending"
-  | "paid"
-  | "settlement"
-  | "capture"
-  | "expire"
-  | "expired"
-  | "cancel"
-  | "cancelled"
-  | "deny"
-  | "failure"
-  | "failed"
+  | 'pending'
+  | 'paid'
+  | 'settlement'
+  | 'capture'
+  | 'expire'
+  | 'expired'
+  | 'cancel'
+  | 'cancelled'
+  | 'deny'
+  | 'failure'
+  | 'failed'
   | string;
 
 function getParam(value?: string | string[]) {
@@ -32,111 +45,239 @@ function getParam(value?: string | string[]) {
 }
 
 function isPaid(status?: string) {
-  return ["paid", "settlement", "capture"].includes(
-    String(status || "").toLowerCase()
+  return ['paid', 'settlement', 'capture'].includes(
+    String(status || '').toLowerCase(),
   );
 }
 
 function isFailed(status?: string) {
-  return ["expire", "expired", "cancel", "cancelled", "deny", "failure", "failed"]
-    .includes(String(status || "").toLowerCase());
+  return [
+    'expire',
+    'expired',
+    'cancel',
+    'cancelled',
+    'deny',
+    'failure',
+    'failed',
+  ].includes(String(status || '').toLowerCase());
+}
+
+function formatPrice(value?: number) {
+  return `Rp${(Number(value) || 0).toLocaleString('id-ID')}`;
 }
 
 export default function PaymentScreen() {
   const params = useLocalSearchParams<{
-    orderCode?: string;
-    redirectUrl?: string;
-    snapToken?: string;
-    expiresAt?: string;
+    orderCode?: string | string[];
+    redirectUrl?: string | string[];
+    snapToken?: string | string[];
+    expiresAt?: string | string[];
   }>();
 
-  const orderCode = getParam(params.orderCode);
-  const redirectUrl = getParam(params.redirectUrl);
-  const expiresAt = getParam(params.expiresAt);
+  const router = useRouter();
+  const orderCode = getParam(params.orderCode) || '';
+  const initialRedirectUrl = getParam(params.redirectUrl) || '';
+  const initialExpiresAt = getParam(params.expiresAt) || '';
 
+  const [loadingOrder, setLoadingOrder] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [redirectUrl, setRedirectUrl] = useState(initialRedirectUrl);
+  const [expiresAt, setExpiresAt] = useState(initialExpiresAt);
+  const [totalAmount, setTotalAmount] = useState<number | null>(null);
   const [checking, setChecking] = useState(false);
   const [opening, setOpening] = useState(false);
-  const [status, setStatus] = useState<PaymentStatus>("pending");
+  const [status, setStatus] = useState<PaymentStatus>('pending');
   const [message, setMessage] = useState(
-    "Silakan lanjutkan pembayaran melalui halaman resmi Midtrans."
+    'Silakan lanjutkan pembayaran melalui halaman resmi Midtrans.',
   );
 
-  const checkPaymentStatus = useCallback(async () => {
-    if (!orderCode || checking) return;
+  const checkingRef = useRef(false);
+  const navigatedResultRef = useRef(false);
+  const { expired } = useDeadlineTimer(expiresAt);
 
+  const goToResult = useCallback(
+    (code: string) => {
+      if (navigatedResultRef.current || !code) return;
+      navigatedResultRef.current = true;
+      router.replace({
+        pathname: '/payment-result' as any,
+        params: { orderCode: code },
+      });
+    },
+    [router],
+  );
+
+  // Fetch initial authoritative order state from backend
+  useEffect(() => {
+    let active = true;
+
+    async function loadOrderState() {
+      if (!orderCode) {
+        setLoadError('Kode pesanan tidak ditemukan.');
+        setLoadingOrder(false);
+        return;
+      }
+
+      try {
+        setLoadingOrder(true);
+        setLoadError('');
+
+        const res = await apiRequest(
+          `/api/orders/${encodeURIComponent(orderCode)}`,
+        );
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          throw new Error(data?.message || 'Pesanan tidak ditemukan.');
+        }
+
+        if (!active) return;
+
+        if (data.expires_at) setExpiresAt(data.expires_at);
+        if (data.total_amount !== undefined) {
+          setTotalAmount(Number(data.total_amount) || 0);
+        }
+
+        const currentStatus = String(data.status || 'pending').toLowerCase();
+        setStatus(currentStatus);
+
+        if (isPaid(currentStatus) || isFailed(currentStatus)) {
+          goToResult(orderCode);
+          return;
+        }
+      } catch (err) {
+        if (active) {
+          setLoadError(
+            err instanceof Error
+              ? err.message
+              : 'Gagal memuat informasi pesanan.',
+          );
+        }
+      } finally {
+        if (active) setLoadingOrder(false);
+      }
+    }
+
+    loadOrderState();
+
+    return () => {
+      active = false;
+    };
+  }, [orderCode, goToResult]);
+
+  const checkPaymentStatus = useCallback(async () => {
+    if (!orderCode || checkingRef.current) return;
+
+    checkingRef.current = true;
     setChecking(true);
 
     try {
       const response = await apiRequest(
-        `/api/orders/${encodeURIComponent(orderCode)}/status`
+        `/api/orders/${encodeURIComponent(orderCode)}/status`,
       );
-
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         throw new Error(
-          data?.message || "Tidak dapat memeriksa status pembayaran."
+          data?.message || 'Tidak dapat memeriksa status pembayaran.',
         );
       }
 
-      const currentStatus = String(data?.status || "pending").toLowerCase();
+      const currentStatus = String(data?.status || 'pending').toLowerCase();
       setStatus(currentStatus);
 
+      if (data?.expires_at) setExpiresAt(data.expires_at);
+      if (data?.total_amount !== undefined) {
+        setTotalAmount(Number(data.total_amount) || 0);
+      }
+
       if (isPaid(currentStatus)) {
-        setMessage("Pembayaran berhasil terdeteksi. Pesanan kamu sudah dibayar.");
-
-        // Sinkronisasi/konfirmasi order dengan backend.
-        const confirmResponse = await apiRequest(
+        setMessage('Pembayaran terkonfirmasi berhasil. Menyiapkan e-ticket...');
+        await apiRequest(
           `/api/orders/${encodeURIComponent(orderCode)}/confirm`,
-          { method: "POST" }
-        );
-
-        if (!confirmResponse.ok) {
-          const confirmData = await confirmResponse.json().catch(() => ({}));
-          setMessage(
-            confirmData?.message ||
-              "Pembayaran terdeteksi berhasil. Konfirmasi tiket sedang disinkronkan."
-          );
-        }
+          { method: 'POST' },
+        ).catch(() => {});
+        goToResult(orderCode);
       } else if (isFailed(currentStatus)) {
-        setMessage("Pembayaran belum berhasil. Silakan periksa status pesanan.");
+        setMessage('Pembayaran belum berhasil atau sudah kedaluwarsa.');
+        goToResult(orderCode);
       } else {
         setMessage(
-          "Pembayaran masih menunggu. Jika kamu sudah membayar, tekan Cek Status."
+          'Pembayaran masih menunggu konfirmasi. Jika kamu sudah membayar, tekan Cek Status Pembayaran.',
         );
       }
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "Terjadi kesalahan saat memeriksa pembayaran."
+          : 'Terjadi kesalahan saat memeriksa pembayaran.',
       );
     } finally {
+      checkingRef.current = false;
       setChecking(false);
     }
-  }, [orderCode, checking]);
+  }, [orderCode, goToResult]);
 
   const openPaymentPage = async () => {
-    if (!redirectUrl) {
-      setMessage("URL pembayaran tidak tersedia dari backend.");
-      return;
-    }
+    if (!orderCode || opening) return;
 
     setOpening(true);
 
     try {
-      await Linking.openURL(redirectUrl);
-    } catch {
-      setMessage("Halaman pembayaran tidak dapat dibuka.");
+      let targetUrl = redirectUrl;
+
+      if (!targetUrl) {
+        const tokenRes = await apiRequest(
+          `/api/orders/${encodeURIComponent(orderCode)}/snap-token`,
+          { method: 'POST' },
+        );
+        const tokenData = await tokenRes.json().catch(() => ({}));
+
+        if (!tokenRes.ok) {
+          if (
+            tokenData?.status === 'paid' ||
+            tokenData?.status === 'cancelled' ||
+            tokenData?.status === 'expired'
+          ) {
+            goToResult(orderCode);
+            return;
+          }
+          throw new Error(
+            tokenData?.message || 'Tautan pembayaran Midtrans belum tersedia.',
+          );
+        }
+
+        targetUrl = tokenData?.redirect_url || '';
+        if (targetUrl) setRedirectUrl(targetUrl);
+      }
+
+      if (!targetUrl) {
+        throw new Error('URL pembayaran tidak tersedia dari backend.');
+      }
+
+      try {
+        await WebBrowser.openBrowserAsync(targetUrl);
+      } catch {
+        await Linking.openURL(targetUrl);
+      }
+
+      // Immediately verify actual transaction status via backend after returning
+      await checkPaymentStatus();
+    } catch (err) {
+      setMessage(
+        err instanceof Error
+          ? err.message
+          : 'Halaman pembayaran tidak dapat dibuka.',
+      );
     } finally {
       setOpening(false);
     }
   };
 
-  // Periksa status saat pengguna kembali ke aplikasi.
+  // Re-verify when app returns to foreground
   useEffect(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
         checkPaymentStatus();
       }
     });
@@ -144,210 +285,278 @@ export default function PaymentScreen() {
     return () => subscription.remove();
   }, [checkPaymentStatus]);
 
+  // Periodic background verification every 6s while pending
+  useEffect(() => {
+    if (loadingOrder || loadError || !orderCode || isPaid(status) || isFailed(status)) {
+      return;
+    }
+
+    const interval = setInterval(() => {
+      checkPaymentStatus();
+    }, 6000);
+
+    return () => clearInterval(interval);
+  }, [loadingOrder, loadError, orderCode, status, checkPaymentStatus]);
+
+  if (loadingOrder) {
+    return (
+      <View style={styles.center}>
+        <StatusBar style="dark" />
+        <Stack.Screen
+          options={{
+            title: 'Pembayaran',
+            headerShown: true,
+            headerStyle: { backgroundColor: colors.background },
+            headerTintColor: colors.text,
+          }}
+        />
+        <StateFeedbackCard
+          mode="loading"
+          message="Menyiapkan halaman pembayaran..."
+        />
+      </View>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <View style={styles.center}>
+        <StatusBar style="dark" />
+        <Stack.Screen
+          options={{
+            title: 'Pembayaran',
+            headerShown: true,
+            headerStyle: { backgroundColor: colors.background },
+            headerTintColor: colors.text,
+          }}
+        />
+        <StateFeedbackCard
+          mode="error"
+          title="Pesanan Tidak Ditemukan"
+          message={loadError}
+          actionLabel="Kembali ke Tiket Saya"
+          onAction={() => router.replace('/tickets' as any)}
+        />
+      </View>
+    );
+  }
+
+  const paid = isPaid(status);
+  const failed = isFailed(status) || expired;
+
+  const iconName: keyof typeof Ionicons.glyphMap = paid
+    ? 'checkmark-circle'
+    : failed
+      ? 'alert-circle'
+      : 'card-outline';
+
+  const iconColor = paid
+    ? colors.success
+    : failed
+      ? colors.danger
+      : colors.primary;
+
+  const iconBg = paid
+    ? colors.successSoft
+    : failed
+      ? colors.dangerSoft
+      : colors.primarySoft;
+
   return (
     <>
+      <StatusBar style="dark" />
       <Stack.Screen
         options={{
-          title: "Pembayaran",
+          title: 'Pembayaran',
           headerShown: true,
-          headerTintColor: "#7C3AED",
+          headerTintColor: colors.text,
+          headerStyle: { backgroundColor: colors.background },
+          headerTitleStyle: { color: colors.text, fontWeight: '700' },
         }}
       />
 
-      <ScrollView contentContainerStyle={styles.container}>
-        <View style={styles.card}>
-          <View style={styles.iconCircle}>
-            <Text style={styles.icon}>
-              {isPaid(status) ? "✓" : isFailed(status) ? "!" : "₿"}
+      <SafeAreaView style={styles.safe} edges={['bottom']}>
+        <ScrollView
+          contentContainerStyle={styles.container}
+          showsVerticalScrollIndicator={false}
+        >
+          <PaymentTimerBanner
+            expiresAt={expiresAt}
+            label="Batas waktu pembayaran"
+          />
+
+          <View style={styles.card}>
+            <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
+              <Ionicons name={iconName} size={36} color={iconColor} />
+            </View>
+
+            <StatusPill
+              label={
+                paid
+                  ? 'PEMBAYARAN BERHASIL'
+                  : failed
+                    ? 'PEMBAYARAN GAGAL / KEDALUWARSA'
+                    : 'MENUNGGU PEMBAYARAN'
+              }
+              tone={paid ? 'success' : failed ? 'danger' : 'purple'}
+            />
+
+            <Text style={styles.title}>
+              {paid
+                ? 'Pembayaran Berhasil'
+                : failed
+                  ? 'Pembayaran Belum Berhasil'
+                  : 'Selesaikan Pembayaran'}
+            </Text>
+
+            <Text style={styles.description}>{message}</Text>
+
+            <View style={styles.orderBox}>
+              <Text style={styles.label}>KODE PESANAN</Text>
+              <Text style={styles.orderCode}>{orderCode || '-'}</Text>
+
+              {totalAmount !== null ? (
+                <>
+                  <View style={styles.divider} />
+                  <Text style={styles.label}>TOTAL PEMBAYARAN</Text>
+                  <Text style={styles.totalAmount}>
+                    {formatPrice(totalAmount)}
+                  </Text>
+                </>
+              ) : null}
+
+              {expiresAt ? (
+                <>
+                  <View style={styles.divider} />
+                  <Text style={styles.label}>BATAS PEMBAYARAN</Text>
+                  <Text style={styles.expiryValue}>
+                    {new Date(expiresAt).toLocaleString('id-ID')}
+                  </Text>
+                </>
+              ) : null}
+            </View>
+
+            {!paid && !expired && (
+              <PrimaryGradientButton
+                title="Buka Halaman Pembayaran"
+                onPress={openPaymentPage}
+                loading={opening}
+                style={styles.fullWidthBtn}
+              />
+            )}
+
+            <SecondaryOutlineButton
+              title="Cek Status Pembayaran"
+              onPress={checkPaymentStatus}
+              loading={checking}
+              style={styles.fullWidthBtn}
+            />
+
+            <Text style={styles.footer}>
+              Status pembayaran selalu diverifikasi langsung melalui server
+              CuanTix.
             </Text>
           </View>
-
-          <Text style={styles.title}>
-            {isPaid(status)
-              ? "Pembayaran Berhasil"
-              : isFailed(status)
-              ? "Pembayaran Belum Berhasil"
-              : "Selesaikan Pembayaran"}
-          </Text>
-
-          <Text style={styles.description}>{message}</Text>
-
-          <View style={styles.orderBox}>
-            <Text style={styles.label}>Kode Pesanan</Text>
-            <Text style={styles.orderCode}>{orderCode || "-"}</Text>
-          </View>
-
-          {expiresAt ? (
-            <View style={styles.expiryBox}>
-              <Text style={styles.expiryLabel}>Batas pembayaran</Text>
-              <Text style={styles.expiryValue}>
-                {new Date(expiresAt).toLocaleString("id-ID")}
-              </Text>
-            </View>
-          ) : null}
-
-          {!isPaid(status) && (
-            <Pressable
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed && styles.pressed,
-                opening && styles.disabled,
-              ]}
-              onPress={openPaymentPage}
-              disabled={opening || !redirectUrl}
-            >
-              {opening ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.primaryButtonText}>
-                  Buka Halaman Pembayaran
-                </Text>
-              )}
-            </Pressable>
-          )}
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.secondaryButton,
-              pressed && styles.pressed,
-              checking && styles.disabled,
-            ]}
-            onPress={checkPaymentStatus}
-            disabled={checking}
-          >
-            {checking ? (
-              <ActivityIndicator color="#7C3AED" />
-            ) : (
-              <Text style={styles.secondaryButtonText}>Cek Status Pembayaran</Text>
-            )}
-          </Pressable>
-
-          <Text style={styles.footer}>
-            Jangan tutup pesanan sebelum status pembayaran berhasil dikonfirmasi.
-          </Text>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </SafeAreaView>
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  center: {
+    flex: 1,
+    backgroundColor: colors.background,
+    justifyContent: 'center',
+    padding: 20,
+  },
   container: {
     flexGrow: 1,
-    backgroundColor: "#F7F4FC",
+    backgroundColor: colors.background,
     padding: 20,
-    justifyContent: "center",
+    justifyContent: 'center',
   },
   card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 24,
+    backgroundColor: colors.background,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: 24,
-    alignItems: "center",
-    shadowColor: "#251044",
-    shadowOpacity: 0.08,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 4,
+    alignItems: 'center',
+    ...shadow,
   },
   iconCircle: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: "#F0E7FF",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 20,
-  },
-  icon: {
-    fontSize: 36,
-    fontWeight: "800",
-    color: "#7C3AED",
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
   },
   title: {
-    fontSize: 23,
-    fontWeight: "800",
-    color: "#24123D",
-    textAlign: "center",
-    marginBottom: 10,
+    fontSize: 22,
+    fontWeight: '900',
+    color: colors.text,
+    textAlign: 'center',
+    marginTop: 14,
+    marginBottom: 8,
   },
   description: {
-    fontSize: 14,
-    color: "#756985",
-    lineHeight: 22,
-    textAlign: "center",
-    marginBottom: 24,
+    fontSize: 13,
+    color: colors.textMuted,
+    lineHeight: 20,
+    textAlign: 'center',
+    marginBottom: 22,
   },
   orderBox: {
-    width: "100%",
-    backgroundColor: "#F8F5FC",
-    borderRadius: 14,
+    width: '100%',
+    backgroundColor: colors.softBackground,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
     padding: 16,
-    marginBottom: 12,
-  },
-  label: {
-    color: "#8A7D9D",
-    fontSize: 12,
-    marginBottom: 6,
-  },
-  orderCode: {
-    color: "#32165B",
-    fontSize: 16,
-    fontWeight: "800",
-  },
-  expiryBox: {
-    width: "100%",
     marginBottom: 20,
   },
-  expiryLabel: {
-    color: "#8A7D9D",
-    fontSize: 12,
-    marginBottom: 4,
+  label: {
+    color: colors.textMuted,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    marginBottom: 5,
+  },
+  orderCode: {
+    color: colors.primary,
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  totalAmount: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: '900',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: 12,
   },
   expiryValue: {
-    color: "#5B4775",
+    color: colors.text,
     fontSize: 13,
+    fontWeight: '600',
   },
-  primaryButton: {
-    width: "100%",
-    minHeight: 52,
-    backgroundColor: "#7C3AED",
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 16,
+  fullWidthBtn: {
+    width: '100%',
     marginBottom: 12,
   },
-  primaryButtonText: {
-    color: "#FFFFFF",
-    fontWeight: "800",
-    fontSize: 14,
-  },
-  secondaryButton: {
-    width: "100%",
-    minHeight: 52,
-    borderWidth: 1.5,
-    borderColor: "#7C3AED",
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 16,
-  },
-  secondaryButtonText: {
-    color: "#7C3AED",
-    fontWeight: "800",
-    fontSize: 14,
-  },
   footer: {
-    color: "#9A8EAA",
+    color: colors.textSubtle,
     fontSize: 11,
-    lineHeight: 18,
-    textAlign: "center",
-    marginTop: 20,
-  },
-  pressed: {
-    opacity: 0.8,
-  },
-  disabled: {
-    opacity: 0.55,
+    lineHeight: 17,
+    textAlign: 'center',
+    marginTop: 8,
   },
 });

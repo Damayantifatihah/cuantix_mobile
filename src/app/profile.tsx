@@ -2,6 +2,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,31 +20,27 @@ import {
   ProfileMenuItem,
   ProfileSection,
 } from '@/components/profile/ProfileMenu';
+import { CUANTIX_UI } from '@/constants/theme';
 import { useProfile } from '@/hooks/useProfile';
 
 const C = {
-  bg: '#FFFFFF',
-  purple: '#7C3AED',
-  pink: '#E91E8C',
-  deep: '#351568',
-  text: '#241637',
-  muted: '#8D849B',
-  border: '#EEE7F7',
-  soft: '#F8F4FF',
+  bg: CUANTIX_UI.colors.background,
+  purple: CUANTIX_UI.colors.primary,
+  pink: CUANTIX_UI.colors.pink,
+  deep: CUANTIX_UI.colors.primaryDeep,
+  text: CUANTIX_UI.colors.text,
+  muted: CUANTIX_UI.colors.textMuted,
+  border: CUANTIX_UI.colors.border,
+  soft: CUANTIX_UI.colors.softBackground,
 };
 
 export default function ProfileScreen() {
   const profile = useProfile();
   const [showPassword, setShowPassword] = useState(false);
 
-  function unavailable(feature: string) {
-    if (typeof window !== 'undefined') {
-      window.alert(`${feature}\n\nHalaman ini belum dihubungkan pada CuanTix Mobile.`);
-    }
-  }
-
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <StatusBar style="dark" />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
@@ -168,60 +165,30 @@ export default function ProfileScreen() {
           </View>
         )}
 
-        <ProfileSection title="AKTIVITAS">
-          <ProfileMenuItem
-            icon="receipt-outline"
-            title="Riwayat Transaksi"
-            subtitle="Lihat transaksi sebelumnya"
-            onPress={() => unavailable('Riwayat Transaksi')}
-          />
-          <ProfileMenuItem
-            icon="card-outline"
-            title="Metode Pembayaran"
-            subtitle="Kelola metode pembayaran"
-            onPress={() => unavailable('Metode Pembayaran')}
-          />
-          <ProfileMenuItem
-            icon="ticket-outline"
-            title="Pesanan Saya"
-            subtitle="Lihat tiket dan pesanan"
-            onPress={() => router.push('/tickets' as any)}
-          />
-          <ProfileMenuItem
-            icon="document-text-outline"
-            title="Pengajuan Saya"
-            subtitle="Pantau pengajuan event"
-            onPress={() => unavailable('Pengajuan Saya')}
-          />
-          <ProfileMenuItem
-            icon="star-outline"
-            title="Ulasan Saya"
-            subtitle="Ulasan event kamu"
-            onPress={() => unavailable('Ulasan Saya')}
-          />
+        <ProfileSection title="MENU UTAMA">
           <ProfileMenuItem
             icon="heart-outline"
             title="Wishlist"
             subtitle="Event favorit yang disimpan"
             onPress={() => router.push('/wishlist' as any)}
           />
-        </ProfileSection>
-
-        <ProfileSection title="PREFERENSI & BANTUAN">
+          <ProfileMenuItem
+            icon="ticket-outline"
+            title="Tiket Saya / Riwayat Pemesanan"
+            subtitle="Lihat e-ticket dan riwayat pesanan"
+            onPress={() => router.push('/tickets' as any)}
+          />
+          <ProfileMenuItem
+            icon="notifications-outline"
+            title="Notifikasi"
+            subtitle="Pembaruan pembayaran dan e-ticket"
+            onPress={() => router.push('/notifications' as any)}
+          />
           <ProfileMenuItem
             icon="settings-outline"
             title="Pengaturan Akun"
-            onPress={() => unavailable('Pengaturan Akun')}
-          />
-          <ProfileMenuItem
-            icon="help-circle-outline"
-            title="Pusat Bantuan"
-            onPress={() => unavailable('Pusat Bantuan')}
-          />
-          <ProfileMenuItem
-            icon="chatbubble-ellipses-outline"
-            title="FAQ"
-            onPress={() => unavailable('FAQ')}
+            subtitle="Ubah informasi profil dan password"
+            onPress={profile.openEdit}
           />
         </ProfileSection>
 

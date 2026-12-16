@@ -4,20 +4,14 @@ import { usePathname, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const COLORS = {
-  bar: '#1E1430',
-  border: 'rgba(255,255,255,0.08)',
-  inactive: '#8E86A0',
-  active: '#FFFFFF',
-  purple: '#7C3AED',
-  pink: '#E91E8C',
-};
+import { CUANTIX_UI } from '@/constants/theme';
+
+const { colors, gradients } = CUANTIX_UI;
 
 const menus = [
   { label: 'Home', route: '/home', icon: 'home-outline', activeIcon: 'home' },
   { label: 'Explore', route: '/explore', icon: 'compass-outline', activeIcon: 'compass' },
-  { label: 'Wishlist', route: '/wishlist', icon: 'heart-outline', activeIcon: 'heart' },
-  { label: 'My Tickets', route: '/tickets', icon: 'ticket-outline', activeIcon: 'ticket' },
+  { label: 'Tiket Saya', route: '/tickets', icon: 'ticket-outline', activeIcon: 'ticket' },
   { label: 'Profile', route: '/profile', icon: 'person-outline', activeIcon: 'person' },
 ] as const;
 
@@ -50,16 +44,16 @@ export default function BottomNavigation() {
             >
               {active ? (
                 <LinearGradient
-                  colors={[COLORS.purple, COLORS.pink]}
+                  colors={gradients.button}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={[styles.iconPill, styles.activePill]}
                 >
-                  <Ionicons name={menu.activeIcon} size={20} color={COLORS.active} />
+                  <Ionicons name={menu.activeIcon} size={19} color="#FFFFFF" />
                 </LinearGradient>
               ) : (
                 <View style={styles.iconPill}>
-                  <Ionicons name={menu.icon} size={22} color={COLORS.inactive} />
+                  <Ionicons name={menu.icon} size={21} color={colors.textMuted} />
                 </View>
               )}
 
@@ -89,17 +83,17 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.bar,
-    borderRadius: 28,
+    backgroundColor: colors.background,
+    borderRadius: 26,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     paddingHorizontal: 6,
     paddingVertical: 8,
-    shadowColor: COLORS.purple,
+    shadowColor: '#5B21B6',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.28,
+    shadowOpacity: 0.12,
     shadowRadius: 18,
-    elevation: 14,
+    elevation: 10,
   },
   item: {
     flex: 1,
@@ -110,30 +104,30 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.75,
     transform: [{ scale: 0.96 }],
   },
   iconPill: {
-    width: 52,
-    height: 32,
-    borderRadius: 16,
+    width: 48,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
   activePill: {
-    shadowColor: COLORS.pink,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.45,
-    shadowRadius: 8,
-    elevation: 6,
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.28,
+    shadowRadius: 6,
+    elevation: 4,
   },
   label: {
-    color: COLORS.inactive,
-    fontSize: 11,
+    color: colors.textMuted,
+    fontSize: 10.5,
     fontWeight: '600',
   },
   activeLabel: {
-    color: COLORS.active,
+    color: colors.primary,
     fontWeight: '800',
   },
 });

@@ -1,25 +1,29 @@
-
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+
+const BANNER_HEIGHT = 200;
+// Rasio asli banner_1.png = 3:1 (2172x724), jadi tidak melar
+const IMAGE_WIDTH = BANNER_HEIGHT * 3;
 
 export default function HeroBanner() {
   return (
-    <LinearGradient
-      colors={["#32145B", "#4B1C83", "#54218E"]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.container}
-    >
-      {/* Decorative background */}
-      <View style={styles.glow} />
-      <View style={styles.ringOuter} />
-      <View style={styles.ringInner} />
+    <View style={styles.container}>
+      {/* GAMBAR: ditempel ke kanan, hanya bagian panggung yang kelihatan */}
+      <Image
+        source={require("@/assets/images/banner_1.png")}
+        style={styles.image}
+        resizeMode="cover"
+      />
+
+      {/* GRADIENT: menutup teks bawaan gambar di sisi kiri */}
+      <LinearGradient
+        colors={["#24105E", "#24105E", "rgba(36, 16, 94, 0.85)", "rgba(36, 16, 94, 0)"]}
+        locations={[0, 0.42, 0.62, 1]}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={styles.overlay}
+      />
 
       <View style={styles.content}>
         <View style={styles.labelContainer}>
@@ -32,7 +36,7 @@ export default function HeroBanner() {
           <Text style={styles.titleAccent}>Favoritmu.</Text>
         </Text>
 
-        <Text style={styles.description}>
+        <Text style={styles.description} numberOfLines={2}>
           Satu tempat untuk menemukan konser dan pengalaman seru berikutnya.
         </Text>
 
@@ -41,146 +45,121 @@ export default function HeroBanner() {
             styles.button,
             pressed && styles.buttonPressed,
           ]}
-          onPress={() => router.push("/explore" as any)}
+          onPress={() => router.push("/explore")}
         >
-          <Text style={styles.buttonText}>Jelajahi Event</Text>
-          <Text style={styles.arrow}>→</Text>
+          <LinearGradient
+            colors={["#7C3AED", "#E91E8C"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.buttonGradient}
+          >
+            <Text style={styles.buttonText}>Jelajahi Event</Text>
+          </LinearGradient>
         </Pressable>
       </View>
 
-      <View style={styles.musicDecoration}>
-        <Text style={styles.music}>♫</Text>
-        <View style={styles.musicLine} />
-      </View>
-
       <View style={styles.bottomAccent} />
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     marginHorizontal: 20,
-    minHeight: 240,
-    borderRadius: 25,
+    height: BANNER_HEIGHT,
+    borderRadius: 20,
     overflow: "hidden",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(196, 160, 255, 0.18)",
+    backgroundColor: "#24105E",
   },
+
+  image: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    width: IMAGE_WIDTH,
+    height: BANNER_HEIGHT,
+  },
+
+  overlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+
   content: {
-    paddingHorizontal: 23,
-    paddingVertical: 25,
-    width: "90%",
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    width: "68%",
     zIndex: 2,
   },
+
   labelContainer: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginBottom: 18,
+    marginBottom: 10,
   },
+
   labelDot: {
     width: 7,
     height: 7,
     borderRadius: 4,
     backgroundColor: "#E91E8C",
   },
+
   tag: {
-    color: "#D8C4F2",
+    color: "#FFFFFF",
     fontSize: 9,
     fontWeight: "800",
-    letterSpacing: 2,
+    letterSpacing: 1.5,
   },
+
   title: {
     color: "#FFFFFF",
-    fontSize: 29,
-    lineHeight: 36,
+    fontSize: 24,
+    lineHeight: 30,
     fontWeight: "900",
   },
+
   titleAccent: {
     color: "#E9D5FF",
   },
+
   description: {
-    color: "#D4C4E7",
-    fontSize: 12,
-    lineHeight: 19,
-    marginTop: 12,
-    marginBottom: 21,
-    maxWidth: 260,
+    color: "rgba(255, 255, 255, 0.9)",
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 6,
+    marginBottom: 12,
+    maxWidth: 210,
   },
+
   button: {
     alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 15,
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 18,
-    paddingVertical: 13,
-    borderRadius: 12,
+    borderRadius: 10,
+    overflow: "hidden",
+    elevation: 4,
   },
+
+  buttonGradient: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+
   buttonPressed: {
     opacity: 0.8,
     transform: [{ scale: 0.97 }],
   },
+
   buttonText: {
-    color: "#54218E",
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  arrow: {
-    color: "#54218E",
-    fontSize: 17,
-    fontWeight: "800",
-  },
-  musicDecoration: {
-    position: "absolute",
-    right: 20,
-    top: 45,
-    alignItems: "center",
-    opacity: 0.15,
-  },
-  music: {
     color: "#FFFFFF",
-    fontSize: 90,
-    fontWeight: "900",
+    fontSize: 11,
+    fontWeight: "800",
   },
-  musicLine: {
-    width: 65,
-    height: 2,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 5,
-    marginTop: -8,
-  },
-  glow: {
-    position: "absolute",
-    width: 180,
-    height: 180,
-    borderRadius: 100,
-    backgroundColor: "rgba(124, 58, 237, 0.22)",
-    right: -55,
-    top: -70,
-  },
-  ringOuter: {
-    position: "absolute",
-    width: 190,
-    height: 190,
-    borderRadius: 100,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.09)",
-    right: -80,
-    bottom: -105,
-  },
-  ringInner: {
-    position: "absolute",
-    width: 135,
-    height: 135,
-    borderRadius: 100,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-    right: -52,
-    bottom: -77,
-  },
+
   bottomAccent: {
     position: "absolute",
     width: 55,

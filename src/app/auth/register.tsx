@@ -1,7 +1,9 @@
-
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import {
-  ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -12,12 +14,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 
+import { PrimaryGradientButton } from '@/components/ui/CuanTixPrimitives';
+import { CUANTIX_UI } from '@/constants/theme';
 import { apiRequest } from '@/services/api';
+
+const { colors, radius, shadow } = CUANTIX_UI;
 
 export default function RegisterScreen() {
   const [name, setName] = useState('');
@@ -82,16 +84,13 @@ export default function RegisterScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar style="light" />
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <StatusBar style="dark" />
 
-      <LinearGradient
-        colors={['#10091D', '#21102F', '#120D20']}
-        style={StyleSheet.absoluteFill}
-      />
-
-      <View style={styles.glowPink} />
-      <View style={styles.glowPurple} />
+      <View style={[StyleSheet.absoluteFill, styles.backgroundDecoration]} pointerEvents="none">
+        <View style={styles.glowPink} />
+        <View style={styles.glowPurple} />
+      </View>
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -103,7 +102,12 @@ export default function RegisterScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.top}>
-            <Text style={styles.logoText}>CUANTIX</Text>
+            <Image
+              source={require('../../../assets/images/logo-cuantix.png')}
+              style={styles.logo}
+              resizeMode="contain"
+              accessibilityLabel="Logo CuanTix"
+            />
 
             <View style={styles.eventTag}>
               <View style={styles.liveDot} />
@@ -127,72 +131,84 @@ export default function RegisterScreen() {
             </Text>
 
             <Text style={styles.label}>NAMA LENGKAP</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Masukkan nama lengkap"
-              placeholderTextColor="#92899E"
-              value={name}
-              onChangeText={setName}
-            />
+            <View style={styles.inputWrap}>
+              <Ionicons name="person-outline" size={18} color={colors.primary} />
+              <TextInput
+                style={styles.input}
+                placeholder="Masukkan nama lengkap"
+                placeholderTextColor={colors.textSubtle}
+                value={name}
+                onChangeText={setName}
+              />
+            </View>
 
             <Text style={styles.label}>EMAIL</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Masukkan email kamu"
-              placeholderTextColor="#92899E"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              value={email}
-              onChangeText={setEmail}
-            />
+            <View style={styles.inputWrap}>
+              <Ionicons name="mail-outline" size={18} color={colors.primary} />
+              <TextInput
+                style={styles.input}
+                placeholder="Masukkan email kamu"
+                placeholderTextColor={colors.textSubtle}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={email}
+                onChangeText={setEmail}
+              />
+            </View>
 
             <Text style={styles.label}>NOMOR TELEPON (OPSIONAL)</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Masukkan nomor telepon"
-              placeholderTextColor="#92899E"
-              keyboardType="phone-pad"
-              value={phone}
-              onChangeText={(value) => setPhone(value.replace(/\D/g, ''))}
-            />
+            <View style={styles.inputWrap}>
+              <Ionicons name="call-outline" size={18} color={colors.primary} />
+              <TextInput
+                style={styles.input}
+                placeholder="Masukkan nomor telepon"
+                placeholderTextColor={colors.textSubtle}
+                keyboardType="phone-pad"
+                value={phone}
+                onChangeText={(value) => setPhone(value.replace(/\D/g, ''))}
+              />
+            </View>
 
             <Text style={styles.label}>PASSWORD</Text>
-            <View style={styles.passwordContainer}>
+            <View style={styles.inputWrap}>
+              <Ionicons name="lock-closed-outline" size={18} color={colors.primary} />
               <TextInput
-                style={styles.passwordInput}
+                style={styles.input}
                 placeholder="Minimal 6 karakter"
-                placeholderTextColor="#92899E"
+                placeholderTextColor={colors.textSubtle}
                 secureTextEntry={!showPassword}
                 value={password}
                 onChangeText={setPassword}
               />
-              <Pressable onPress={() => setShowPassword(!showPassword)}>
+              <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={8}>
                 <Ionicons
                   name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                  size={21}
-                  color="#F0ABFC"
+                  size={20}
+                  color={colors.primary}
                 />
               </Pressable>
             </View>
 
             <Text style={styles.label}>KONFIRMASI PASSWORD</Text>
-            <View style={styles.passwordContainer}>
+            <View style={styles.inputWrap}>
+              <Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} />
               <TextInput
-                style={styles.passwordInput}
+                style={styles.input}
                 placeholder="Ulangi password"
-                placeholderTextColor="#92899E"
+                placeholderTextColor={colors.textSubtle}
                 secureTextEntry={!showConfirmPassword}
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
               />
               <Pressable
                 onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                hitSlop={8}
               >
                 <Ionicons
                   name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'}
-                  size={21}
-                  color="#F0ABFC"
+                  size={20}
+                  color={colors.primary}
                 />
               </Pressable>
             </View>
@@ -200,50 +216,41 @@ export default function RegisterScreen() {
             <Pressable
               style={styles.agreement}
               onPress={() => setAgreed(!agreed)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: agreed }}
             >
               <View style={[styles.checkbox, agreed && styles.checkboxActive]}>
-                {agreed && <Text style={styles.checkmark}>✓</Text>}
+                {agreed ? (
+                  <Ionicons name="checkmark" size={13} color="#FFFFFF" />
+                ) : null}
               </View>
               <Text style={styles.agreementText}>
                 Saya menyetujui syarat dan ketentuan serta kebijakan privasi.
               </Text>
             </Pressable>
 
-            {!!error && <Text style={styles.error}>{error}</Text>}
+            {!!error && (
+              <View style={styles.errorBox}>
+                <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            )}
 
-            <Pressable
+            <PrimaryGradientButton
+              title="Daftar Sekarang"
               onPress={handleRegister}
-              disabled={loading}
-              style={({ pressed }) => [
-                styles.button,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <LinearGradient
-                colors={['#7C3AED', '#C026D3', '#E91E8C']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.buttonGradient}
-              >
-                {loading ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.buttonText}>Daftar Sekarang</Text>
-                )}
-              </LinearGradient>
-            </Pressable>
+              loading={loading}
+            />
 
             <View style={styles.loginRow}>
               <Text style={styles.loginText}>Sudah punya akun?</Text>
-              <Pressable onPress={() => router.replace('/auth/login' as any)}>
-                <Text style={styles.loginLink}> Login</Text>
+              <Pressable onPress={() => router.replace('/auth/login' as any)} hitSlop={6}>
+                <Text style={styles.loginLink}> Masuk di sini</Text>
               </Pressable>
             </View>
           </View>
 
-          <Text style={styles.footer}>
-            MADE FOR MUSIC LOVERS  ✦  CUANTIX
-          </Text>
+          <Text style={styles.footer}>MADE FOR MUSIC LOVERS · CUANTIX</Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -254,207 +261,194 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   container: {
     flex: 1,
-    backgroundColor: '#10091D',
+    backgroundColor: colors.background,
+  },
+  backgroundDecoration: {
+    overflow: 'hidden',
+  },
+  glowPink: {
+    position: 'absolute',
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: colors.pinkSoft,
+    top: -40,
+    right: -85,
+  },
+  glowPurple: {
+    position: 'absolute',
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    backgroundColor: colors.primarySoft,
+    bottom: -60,
+    left: -95,
+    opacity: 0.7,
   },
   content: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 25,
-    paddingBottom: 25,
-  },
-  glowPink: {
-    position: 'absolute',
-    width: 230,
-    height: 230,
-    borderRadius: 150,
-    backgroundColor: '#9D174D',
-    opacity: 0.16,
-    top: 50,
-    right: -120,
-  },
-  glowPurple: {
-    position: 'absolute',
-    width: 220,
-    height: 220,
-    borderRadius: 150,
-    backgroundColor: '#7C3AED',
-    opacity: 0.15,
-    bottom: 70,
-    left: -120,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 28,
   },
   top: {
-    marginBottom: 25,
+    marginBottom: 22,
   },
-  logoText: {
-    color: '#F0ABFC',
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: 3,
-    marginBottom: 25,
+  logo: {
+    width: 118,
+    height: 44,
+    marginBottom: 16,
   },
   eventTag: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(236,72,153,0.12)',
-    borderColor: 'rgba(236,72,153,0.35)',
+    backgroundColor: colors.pinkSoft,
+    borderColor: colors.pinkBorder,
     borderWidth: 1,
     paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 30,
-    marginBottom: 15,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    marginBottom: 14,
   },
   liveDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 5,
-    backgroundColor: '#F472B6',
-    marginRight: 8,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.pink,
+    marginRight: 7,
   },
   eventTagText: {
-    color: '#F9A8D4',
-    fontSize: 9,
+    color: colors.pink,
+    fontSize: 10,
     fontWeight: '800',
     letterSpacing: 1.1,
   },
   title: {
-    color: '#FFFFFF',
-    fontSize: 30,
+    color: colors.text,
+    fontSize: 28,
     fontWeight: '900',
-    lineHeight: 38,
+    lineHeight: 35,
     letterSpacing: -0.7,
   },
   titleAccent: {
-    color: '#F472B6',
+    color: colors.primary,
   },
   subtitle: {
-    color: '#B8ADC7',
-    fontSize: 12,
+    color: colors.textMuted,
+    fontSize: 13,
     lineHeight: 20,
-    marginTop: 10,
+    marginTop: 8,
   },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.075)',
-    borderColor: 'rgba(255,255,255,0.15)',
+    backgroundColor: colors.background,
+    borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: 23,
-    padding: 22,
+    borderRadius: radius.xl,
+    padding: 20,
+    ...shadow,
   },
   heading: {
-    color: '#FFFFFF',
-    fontSize: 23,
+    color: colors.text,
+    fontSize: 21,
     fontWeight: '800',
   },
   description: {
-    color: '#B8ADC7',
-    fontSize: 12,
-    marginTop: 6,
-    marginBottom: 20,
+    color: colors.textMuted,
+    fontSize: 13,
+    marginTop: 4,
+    marginBottom: 18,
   },
   label: {
-    color: '#E9D5FF',
-    fontSize: 9,
+    color: colors.text,
+    fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 1.1,
-    marginBottom: 8,
+    letterSpacing: 0.9,
+    marginBottom: 7,
   },
-  input: {
-    height: 48,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.17)',
-    borderRadius: 11,
-    paddingHorizontal: 14,
-    color: '#FFFFFF',
-    backgroundColor: 'rgba(10,5,20,0.38)',
-    marginBottom: 15,
-    fontSize: 12,
-  },
-  passwordContainer: {
-    height: 48,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.17)',
-    borderRadius: 11,
-    paddingHorizontal: 14,
+  inputWrap: {
+    height: 50,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(10,5,20,0.38)',
-    marginBottom: 15,
+    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.softBackground,
+    marginBottom: 14,
+    gap: 10,
   },
-  passwordInput: {
+  input: {
     flex: 1,
-    color: '#FFFFFF',
-    fontSize: 12,
+    color: colors.text,
+    fontSize: 14,
   },
   agreement: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 18,
+    marginTop: 2,
+    marginBottom: 16,
   },
   checkbox: {
-    width: 19,
-    height: 19,
+    width: 20,
+    height: 20,
     borderWidth: 1.5,
-    borderColor: '#D8A4FF',
-    borderRadius: 5,
-    marginRight: 9,
+    borderColor: colors.primary,
+    borderRadius: 6,
+    marginRight: 10,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.background,
   },
   checkboxActive: {
-    backgroundColor: '#C026D3',
-    borderColor: '#C026D3',
-  },
-  checkmark: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   agreementText: {
     flex: 1,
-    color: '#B8ADC7',
-    fontSize: 11,
-    lineHeight: 17,
-  },
-  error: {
-    color: '#FDA4AF',
+    color: colors.textMuted,
     fontSize: 12,
+    lineHeight: 18,
+  },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.dangerSoft,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: radius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     marginBottom: 14,
   },
-  button: {
-    borderRadius: 13,
-    overflow: 'hidden',
-  },
-  buttonGradient: {
-    height: 52,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  buttonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '900',
+  errorText: {
+    flex: 1,
+    color: colors.danger,
+    fontSize: 12,
+    fontWeight: '600',
   },
   loginRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: 22,
+    marginTop: 18,
   },
   loginText: {
-    color: '#B8ADC7',
-    fontSize: 12,
+    color: colors.textMuted,
+    fontSize: 13,
   },
   loginLink: {
-    color: '#F472B6',
-    fontSize: 12,
+    color: colors.primary,
+    fontSize: 13,
     fontWeight: '800',
   },
   footer: {
-    color: '#756981',
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 1.8,
+    color: colors.textSubtle,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1.6,
     textAlign: 'center',
-    marginTop: 23,
+    marginTop: 24,
   },
 });

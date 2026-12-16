@@ -13,17 +13,24 @@ import { useColorScheme, View } from 'react-native';
 
 import BottomNavigation from '@/components/navigation/BottomNavigation';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
-import { CUANTIX_BRAND } from '@/constants/branding';
 import { APP_ROUTES } from '@/constants/routes';
+import { CUANTIX_UI } from '@/constants/theme';
 
 SplashScreen.preventAutoHideAsync();
 
 const MAIN_ROUTES = [
   '/home',
   '/explore',
-  '/wishlist',
   '/tickets',
   '/profile',
+];
+
+const PROTECTED_ROUTES = [
+  ...MAIN_ROUTES,
+  '/wishlist',
+  '/notifications',
+  '/e-ticket',
+  '/payment-result',
 ];
 
 function RootNavigator() {
@@ -47,7 +54,7 @@ function RootNavigator() {
     }
 
     if (
-      MAIN_ROUTES.includes(pathname) &&
+      PROTECTED_ROUTES.includes(pathname) &&
       !authenticated
     ) {
       router.replace('/auth/login');
@@ -64,7 +71,7 @@ function RootNavigator() {
       <View
         style={{
           flex: 1,
-          backgroundColor: CUANTIX_BRAND.colors.purpleDeepest,
+          backgroundColor: CUANTIX_UI.colors.background,
         }}
       >
         <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
