@@ -151,10 +151,15 @@ export default function ETicketScreen() {
         />
         <StateFeedbackCard
           mode="error"
-          title="E-Ticket Tidak Tersedia"
+          title="E-Ticket Belum Dapat Dimuat"
           message={error || 'Pesanan tidak ditemukan.'}
-          actionLabel="Kembali"
-          onAction={() => router.back()}
+          actionLabel="Coba Lagi"
+          onAction={loadOrder}
+        />
+        <SecondaryOutlineButton
+          title="Kembali"
+          onPress={() => router.back()}
+          style={{ marginTop: 12 }}
         />
       </View>
     );

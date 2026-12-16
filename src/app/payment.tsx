@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/CuanTixPrimitives';
 import { CUANTIX_UI } from '@/constants/theme';
 import { useDeadlineTimer } from '@/hooks/useDeadlineTimer';
-import { apiRequest } from '@/services/api';
+import { apiRequest, isNetworkConnectionError } from '@/services/api';
 
 const { colors, radius, shadow } = CUANTIX_UI;
 
@@ -81,6 +81,7 @@ export default function PaymentScreen() {
 
   const [loadingOrder, setLoadingOrder] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [loadIsNetworkError, setLoadIsNetworkError] = useState(false);
   const [redirectUrl, setRedirectUrl] = useState(initialRedirectUrl);
   const [expiresAt, setExpiresAt] = useState(initialExpiresAt);
   const [totalAmount, setTotalAmount] = useState<number | null>(null);
@@ -107,66 +108,59 @@ export default function PaymentScreen() {
     [router],
   );
 
-  // Fetch initial authoritative order state from backend
-  useEffect(() => {
-    let active = true;
-
-    async function loadOrderState() {
-      if (!orderCode) {
-        setLoadError('Kode pesanan tidak ditemukan.');
-        setLoadingOrder(false);
-        return;
-      }
-
-      try {
-        setLoadingOrder(true);
-        setLoadError('');
-
-        const res = await apiRequest(
-          `/api/orders/${encodeURIComponent(orderCode)}`,
-        );
-        const data = await res.json().catch(() => ({}));
-
-        if (!res.ok) {
-          throw new Error(data?.message || 'Pesanan tidak ditemukan.');
-        }
-
-        if (!active) return;
-
-        if (data.expires_at) setExpiresAt(data.expires_at);
-        if (data.total_amount !== undefined) {
-          setTotalAmount(Number(data.total_amount) || 0);
-        }
-
-        const currentStatus = String(data.status || 'pending').toLowerCase();
-        setStatus(currentStatus);
-
-        if (isPaid(currentStatus) || isFailed(currentStatus)) {
-          goToResult(orderCode);
-          return;
-        }
-      } catch (err) {
-        if (active) {
-          setLoadError(
-            err instanceof Error
-              ? err.message
-              : 'Gagal memuat informasi pesanan.',
-          );
-        }
-      } finally {
-        if (active) setLoadingOrder(false);
-      }
+  const loadOrderState = useCallback(async () => {
+    if (!orderCode) {
+      setLoadError('Kode pesanan tidak ditemukan.');
+      setLoadIsNetworkError(false);
+      setLoadingOrder(false);
+      return;
     }
 
-    loadOrderState();
+    try {
+      setLoadingOrder(true);
+      setLoadError('');
+      setLoadIsNetworkError(false);
 
-    return () => {
-      active = false;
-    };
+      const res = await apiRequest(
+        `/api/orders/${encodeURIComponent(orderCode)}`,
+      );
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data?.message || 'Pesanan tidak ditemukan.');
+      }
+
+      if (data.expires_at) setExpiresAt(data.expires_at);
+      if (data.total_amount !== undefined) {
+        setTotalAmount(Number(data.total_amount) || 0);
+      }
+
+      const currentStatus = String(data.status || 'pending').toLowerCase();
+      setStatus(currentStatus);
+
+      if (isPaid(currentStatus) || isFailed(currentStatus)) {
+        goToResult(orderCode);
+        return;
+      }
+    } catch (err) {
+      setLoadIsNetworkError(isNetworkConnectionError(err));
+      setLoadError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal memuat informasi pesanan.',
+      );
+    } finally {
+      setLoadingOrder(false);
+    }
   }, [orderCode, goToResult]);
 
+  // Fetch initial authoritative order state from backend
+  useEffect(() => {
+    loadOrderState();
+  }, [loadOrderState]);
+
   const checkPaymentStatus = useCallback(async () => {
-    if (!orderCode || checkingRef.current) return;
+    if (!orderCode || checkingRef.current || navigatedResultRef.current) return;
 
     checkingRef.current = true;
     setChecking(true);
@@ -193,14 +187,18 @@ export default function PaymentScreen() {
 
       if (isPaid(currentStatus)) {
         setMessage('Pembayaran terkonfirmasi berhasil. Menyiapkan e-ticket...');
-        await apiRequest(
-          `/api/orders/${encodeURIComponent(orderCode)}/confirm`,
-          { method: 'POST' },
-        ).catch(() => {});
+        if (data?.tickets_ready === false) {
+          await apiRequest(
+            `/api/orders/${encodeURIComponent(orderCode)}/confirm`,
+            { method: 'POST' },
+          ).catch(() => {});
+        }
         goToResult(orderCode);
       } else if (isFailed(currentStatus)) {
         setMessage('Pembayaran belum berhasil atau sudah kedaluwarsa.');
         goToResult(orderCode);
+      } else if (data?.verification_warning) {
+        setMessage(String(data.verification_warning));
       } else {
         setMessage(
           'Pembayaran masih menunggu konfirmasi. Jika kamu sudah membayar, tekan Cek Status Pembayaran.',
@@ -332,11 +330,30 @@ export default function PaymentScreen() {
         />
         <StateFeedbackCard
           mode="error"
-          title="Pesanan Tidak Ditemukan"
+          title={
+            loadIsNetworkError
+              ? 'Koneksi ke Server Gagal'
+              : 'Pesanan Tidak Ditemukan'
+          }
           message={loadError}
-          actionLabel="Kembali ke Tiket Saya"
-          onAction={() => router.replace('/tickets' as any)}
+          actionLabel={
+            loadIsNetworkError ? 'Coba Lagi' : 'Kembali ke Tiket Saya'
+          }
+          onAction={() => {
+            if (loadIsNetworkError) {
+              loadOrderState();
+            } else {
+              router.replace('/tickets' as any);
+            }
+          }}
         />
+        {loadIsNetworkError ? (
+          <SecondaryOutlineButton
+            title="Kembali ke Tiket Saya"
+            onPress={() => router.replace('/tickets' as any)}
+            style={styles.retryBackBtn}
+          />
+        ) : null}
       </View>
     );
   }
@@ -551,6 +568,9 @@ const styles = StyleSheet.create({
   fullWidthBtn: {
     width: '100%',
     marginBottom: 12,
+  },
+  retryBackBtn: {
+    marginTop: 12,
   },
   footer: {
     color: colors.textSubtle,

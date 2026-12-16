@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -68,6 +68,7 @@ export default function PaymentResultScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const syncingRef = useRef(false);
 
   const syncAndFetchOrder = useCallback(async (isRefresh = false) => {
     if (!orderCode) {
@@ -76,15 +77,14 @@ export default function PaymentResultScreen() {
       return;
     }
 
+    if (syncingRef.current) return;
+    syncingRef.current = true;
+
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
 
     try {
       setError('');
-
-      await apiRequest(
-        `/api/orders/${encodeURIComponent(orderCode)}/status`,
-      ).catch(() => {});
 
       const res = await apiRequest(
         `/api/orders/${encodeURIComponent(orderCode)}`,
@@ -95,11 +95,36 @@ export default function PaymentResultScreen() {
         throw new Error(data?.message || 'Gagal memuat status pesanan.');
       }
 
-      if (data.status === 'paid' && (!data.tickets || data.tickets.length === 0)) {
-        await apiRequest(
+      // Jalur cepat: order sudah paid dan seluruh tiket sudah lengkap.
+      if (
+        data.status === 'paid' &&
+        Array.isArray(data.tickets) &&
+        data.tickets.length > 0
+      ) {
+        setOrder(data);
+        return;
+      }
+
+      // Order sudah paid namun tiket belum tersedia: konfirmasi sekali secara aman.
+      if (data.status === 'paid') {
+        const confirmRes = await apiRequest(
           `/api/orders/${encodeURIComponent(orderCode)}/confirm`,
           { method: 'POST' },
-        ).catch(() => {});
+        ).catch(() => null);
+        const confirmData = confirmRes
+          ? await confirmRes.json().catch(() => null)
+          : null;
+
+        if (
+          confirmRes?.ok &&
+          confirmData?.order &&
+          Array.isArray(confirmData.order.tickets) &&
+          confirmData.order.tickets.length > 0
+        ) {
+          setOrder(confirmData.order);
+          return;
+        }
+
         const refetch = await apiRequest(
           `/api/orders/${encodeURIComponent(orderCode)}`,
         );
@@ -108,6 +133,37 @@ export default function PaymentResultScreen() {
           setOrder(refetchedData);
           return;
         }
+
+        setOrder(data);
+        return;
+      }
+
+      // Belum paid: sinkronkan status terbaru ke Midtrans melalui backend.
+      const statusRes = await apiRequest(
+        `/api/orders/${encodeURIComponent(orderCode)}/status`,
+      ).catch(() => null);
+      const statusData = statusRes
+        ? await statusRes.json().catch(() => null)
+        : null;
+
+      if (statusRes?.ok && statusData?.status === 'paid') {
+        const refetchPaid = await apiRequest(
+          `/api/orders/${encodeURIComponent(orderCode)}`,
+        );
+        const paidOrder = await refetchPaid.json().catch(() => null);
+        if (refetchPaid.ok && paidOrder) {
+          setOrder(paidOrder);
+          return;
+        }
+      }
+
+      if (
+        statusRes?.ok &&
+        statusData?.status &&
+        statusData.status !== data.status
+      ) {
+        setOrder({ ...data, status: statusData.status });
+        return;
       }
 
       setOrder(data);
@@ -118,6 +174,7 @@ export default function PaymentResultScreen() {
           : 'Gagal memverifikasi hasil pembayaran.',
       );
     } finally {
+      syncingRef.current = false;
       setLoading(false);
       setRefreshing(false);
     }
@@ -161,16 +218,22 @@ export default function PaymentResultScreen() {
         />
         <StateFeedbackCard
           mode="error"
-          title="Status Tidak Ditemukan"
+          title="Gagal Memverifikasi Pembayaran"
           message={error || 'Pesanan tidak valid.'}
-          actionLabel="Kembali ke Beranda"
-          onAction={() => router.replace('/home' as any)}
+          actionLabel="Coba Lagi"
+          onAction={() => syncAndFetchOrder(true)}
+        />
+        <SecondaryOutlineButton
+          title="Kembali ke Beranda"
+          onPress={() => router.replace('/home' as any)}
+          style={{ marginTop: 12 }}
         />
       </View>
     );
   }
 
   const paid = order.status === 'paid';
+  const hasIssuedTickets = Array.isArray(order.tickets) && order.tickets.length > 0;
   const pending = order.status === 'pending';
   const expiredOrCancelled =
     order.status === 'expired' || order.status === 'cancelled';
@@ -266,7 +329,9 @@ export default function PaymentResultScreen() {
 
             <Text style={styles.subtitle}>
               {paid
-                ? `Tiket resmi (${ticketCount} tiket) telah diterbitkan dan siap digunakan saat acara.`
+                ? hasIssuedTickets
+                  ? `Tiket resmi (${ticketCount} tiket) telah diterbitkan dan siap digunakan saat acara.`
+                  : 'Pembayaran berhasil terkonfirmasi. E-ticket sedang disinkronkan dari server, silakan muat ulang.'
                 : pending
                   ? 'Pesanan belum lunas. Segera selesaikan pembayaran sebelum batas waktu berakhir.'
                   : 'Pesanan ini tidak dapat dilanjutkan karena dibatalkan atau melebihi batas waktu.'}
@@ -300,17 +365,27 @@ export default function PaymentResultScreen() {
 
             {paid ? (
               <>
-                <PrimaryGradientButton
-                  title="Lihat E-Ticket"
-                  icon="qr-code-outline"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/e-ticket' as any,
-                      params: { orderCode: order.order_code },
-                    })
-                  }
-                  style={styles.fullBtn}
-                />
+                {hasIssuedTickets ? (
+                  <PrimaryGradientButton
+                    title="Lihat E-Ticket"
+                    icon="qr-code-outline"
+                    onPress={() =>
+                      router.push({
+                        pathname: '/e-ticket' as any,
+                        params: { orderCode: order.order_code },
+                      })
+                    }
+                    style={styles.fullBtn}
+                  />
+                ) : (
+                  <PrimaryGradientButton
+                    title="Muat Ulang E-Ticket"
+                    icon="refresh-outline"
+                    onPress={() => syncAndFetchOrder(true)}
+                    loading={refreshing}
+                    style={styles.fullBtn}
+                  />
+                )}
                 <SecondaryOutlineButton
                   title="Kembali ke Beranda"
                   onPress={() => router.replace('/home' as any)}
