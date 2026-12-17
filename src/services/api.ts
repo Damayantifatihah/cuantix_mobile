@@ -19,17 +19,17 @@ function extractHostFromUri(raw?: string | null): string | null {
   return hostPart || null;
 }
 
+
 function resolveApiUrl(): string {
+  // Web di laptop menggunakan localhost agar session cookie konsisten.
+  if (Platform.OS === 'web') {
+    return 'http://localhost:4000';
+  }
+
+  // Aplikasi native (Android/iOS) menggunakan IP LAN laptop.
   const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
   if (envUrl) {
     return envUrl.replace(/\/+$/, '');
-  }
-
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined' && window.location?.hostname) {
-      return `http://${window.location.hostname}:4000`;
-    }
-    return 'http://localhost:4000';
   }
 
   const constantsAny = Constants as unknown as {
@@ -45,8 +45,9 @@ function resolveApiUrl(): string {
     extractHostFromUri(constantsAny.manifest2?.extra?.expoClient?.hostUri) ||
     extractHostFromUri(constantsAny.linkingUri);
 
-  return `http://${detectedHost || 'localhost'}:4000`;
+  return `http://${detectedHost || '192.168.11.7'}:4000`;
 }
+
 
 export const API_URL = resolveApiUrl();
 
